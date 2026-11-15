@@ -14,6 +14,7 @@ const LUMA_WEIGHTS = {
 const RAMP_STRING = " .:-=+*#%@";
 const MAX_COLUMNS = 160;
 const ALPHA_THRESHOLD = 128;
+const MAX_PIXEL_RATIO = 2;
 
 /**
  * Describes the size of a character cell in CSS pixels
@@ -33,8 +34,13 @@ type GridSize = {
 
 export default async function initAsciiRenderer(
   element: HTMLElement,
-  src: string,
 ): Promise<void> {
+  const src = element.dataset.src;
+  if (!src) {
+    console.error("src not found! the component was wrongly used", element);
+    return;
+  }
+
   const img = new Image();
   img.src = src;
   try {
@@ -65,8 +71,16 @@ export default async function initAsciiRenderer(
     return;
   }
 
+  let lastWidth = 0;
   const layout = (width: number): void => {
-    const cellSize = measureCells(element, ctx);
+    if (width === lastWidth) return;
+    lastWidth = width;
+
+    const style = getComputedStyle(element);
+    const font = getFont(style);
+    const color = style.color;
+
+    const cellSize = measureCells(element, ctx, font);
     const grid = measureGrid(
       width,
       cellSize,
@@ -74,6 +88,10 @@ export default async function initAsciiRenderer(
       img.naturalHeight,
     );
     if (!grid) return;
+
+    const brightness = sampleImage(samplerCtx, img, grid);
+    resizeCanvas(canvas, ctx, grid, cellSize, font, color);
+    draw(ctx, brightness, grid, cellSize);
   };
 
   const observer = new ResizeObserver((entries) => {
@@ -90,12 +108,12 @@ export default async function initAsciiRenderer(
 function measureCells(
   element: HTMLElement,
   ctx: CanvasRenderingContext2D,
+  font: string,
 ): Cell {
-  const style = getComputedStyle(element);
-  ctx.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+  ctx.font = font;
 
   const width = ctx.measureText("M").width;
-  return { width, height: parseFloat(style.fontSize) };
+  return { width, height: parseFloat(getComputedStyle(element).fontSize) };
 }
 
 /**
@@ -158,6 +176,56 @@ function sampleImage(
   }
 
   return brightnessValues;
+}
+
+/**
+ * Clears canvas and resets its context to allow drawing with
+ * a specifically sized grid
+ */
+function resizeCanvas(
+  canvas: HTMLCanvasElement,
+  ctx: CanvasRenderingContext2D,
+  grid: GridSize,
+  cell: Cell,
+  font: string,
+  color: string,
+): void {
+  const cssWidth = grid.columns * cell.width;
+  const cssHeight = grid.rows * cell.height;
+
+  // A ratio below 1 would make the canvas lower-resolution than its display size
+  const ratio = clamp(window.devicePixelRatio, 1, MAX_PIXEL_RATIO);
+
+  canvas.style.width = `${cssWidth}px`;
+  canvas.style.height = `${cssHeight}px`;
+  canvas.width = Math.round(cssWidth * ratio);
+  canvas.height = Math.round(cssHeight * ratio);
+
+  ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+  ctx.font = font;
+  ctx.fillStyle = color;
+  ctx.textBaseline = "top";
+}
+
+function draw(
+  ctx: CanvasRenderingContext2D,
+  brightness: Float32Array,
+  grid: GridSize,
+  cell: Cell,
+): void {
+  ctx.clearRect(0, 0, grid.columns * cell.width, grid.rows * cell.height);
+
+  for (let y = 0; y < grid.rows; y++) {
+    let line = "";
+    for (let x = 0; x < grid.columns; x++) {
+      line += charForLuma(brightness[y * grid.columns + x]);
+    }
+    ctx.fillText(line, 0, y * cell.height);
+  }
+}
+
+function getFont(style: CSSStyleDeclaration): string {
+  return `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
 }
 
 /**

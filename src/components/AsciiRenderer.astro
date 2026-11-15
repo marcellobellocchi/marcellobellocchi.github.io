@@ -17,12 +17,6 @@ const { image } = Astro.props;
   document
     .querySelectorAll<HTMLElement>(".ascii-renderer")
     .forEach((element) => {
-      const src = element.dataset.src;
-      if (!src) {
-        console.error("src not found! the component was wrongly used", element);
-        return;
-      }
-
-      initAsciiRenderer(element, src);
+      initAsciiRenderer(element);
     });
 </script>
