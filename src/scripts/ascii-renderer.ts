@@ -12,8 +12,8 @@ const LUMA_WEIGHTS = {
 
 /** default ramp string */
 const RAMP_STRING = " .:-=+*#%@";
-
 const MAX_COLUMNS = 160;
+const ALPHA_THRESHOLD = 128;
 
 /**
  * Describes the size of a character cell in CSS pixels
@@ -23,6 +23,9 @@ type Cell = {
   height: number;
 };
 
+/**
+ *  Size of the canvas where the ascii image will be displayed
+ */
 type GridSize = {
   columns: number;
   rows: number;
@@ -52,6 +55,13 @@ export default async function initAsciiRenderer(
   const ctx = canvas.getContext("2d");
   if (!ctx) {
     console.error("Render context not found", canvas);
+    return;
+  }
+
+  const sampler = new OffscreenCanvas(1, 1);
+  const samplerCtx = sampler.getContext("2d", { willReadFrequently: true });
+  if (!samplerCtx) {
+    console.error("Sampler context not found", sampler);
     return;
   }
 
@@ -88,6 +98,10 @@ function measureCells(
   return { width, height: parseFloat(style.fontSize) };
 }
 
+/**
+ *  Calculates the size of the grid where the ascii will be displayed.
+ *  All parameters must be greater than 0
+ */
 function measureGrid(
   containerWidth: number,
   cellSize: Cell,
@@ -114,6 +128,36 @@ function measureGrid(
   const rows = Math.max(Math.round(exactRows), 1);
 
   return { columns, rows };
+}
+
+/**
+ * Samples pixels and returns the correct brightness values for the cells.
+ * Also resizes sampler canvas to grid size, thus clearing it
+ */
+function sampleImage(
+  samplerCtx: OffscreenCanvasRenderingContext2D,
+  img: HTMLImageElement,
+  grid: GridSize,
+): Float32Array {
+  samplerCtx.canvas.width = grid.columns;
+  samplerCtx.canvas.height = grid.rows;
+  samplerCtx.drawImage(img, 0, 0, grid.columns, grid.rows);
+  const pixels = samplerCtx.getImageData(0, 0, grid.columns, grid.rows).data;
+
+  const brightnessValues = new Float32Array(pixels.length / 4);
+
+  for (let i = 0; i < grid.rows * grid.columns; i++) {
+    const offset = i * 4;
+    const red = pixels[offset];
+    const green = pixels[offset + 1];
+    const blue = pixels[offset + 2];
+    const alpha = pixels[offset + 3];
+
+    if (alpha <= ALPHA_THRESHOLD) continue;
+    brightnessValues[i] = luma(red, green, blue);
+  }
+
+  return brightnessValues;
 }
 
 /**

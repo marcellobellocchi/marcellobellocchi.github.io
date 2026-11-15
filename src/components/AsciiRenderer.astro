@@ -8,7 +8,7 @@ interface Props {
 const { image } = Astro.props;
 ---
 
-<div class="ascii-renderer font-mono max-w-2x1" data-src={image.src}>
+<div class="ascii-renderer font-mono" data-src={image.src}>
   <canvas></canvas>
 </div>
 <script>
