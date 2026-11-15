@@ -12,8 +12,14 @@ const LUMA_WEIGHTS = {
 
 /** default ramp string */
 const RAMP_STRING = " .:-=+*#%@";
+
+/** Max columns to preserve performance*/
 const MAX_COLUMNS = 160;
+
+/** Cells at or below this threshold become empty, to prevent halos */
 const ALPHA_THRESHOLD = 128;
+
+/** caps canvas resolution on very dense screens to preserve performance */
 const MAX_PIXEL_RATIO = 2;
 
 /**
@@ -25,7 +31,7 @@ type Cell = {
 };
 
 /**
- *  Size of the canvas where the ascii image will be displayed
+ *  Number of character columns and rows
  */
 type GridSize = {
   columns: number;
@@ -34,11 +40,11 @@ type GridSize = {
 
 export default async function initAsciiRenderer(
   element: HTMLElement,
-): Promise<void> {
+): Promise<(() => void) | null> {
   const src = element.dataset.src;
   if (!src) {
-    console.error("src not found! the component was wrongly used", element);
-    return;
+    console.error("AsciiRenderer: missing data-src attribute", element);
+    return null;
   }
 
   const img = new Image();
@@ -46,41 +52,52 @@ export default async function initAsciiRenderer(
   try {
     await img.decode();
   } catch (error) {
-    console.error(`AsciiRenderer failed.`, error, element);
-    return;
+    console.error("AsciiRenderer: image failed to load", error, element);
+    return null;
   }
 
   await document.fonts.ready;
 
   const canvas = element.querySelector("canvas");
   if (!canvas) {
-    console.error("Canvas element not found", element);
-    return;
+    console.error("AsciiRenderer: no <canvas> inside element", element);
+    return null;
   }
 
   const ctx = canvas.getContext("2d");
   if (!ctx) {
-    console.error("Render context not found", canvas);
-    return;
+    console.error("AsciiRenderer: could not get the canvas 2 context", canvas);
+    return null;
   }
 
   const sampler = new OffscreenCanvas(1, 1);
   const samplerCtx = sampler.getContext("2d", { willReadFrequently: true });
   if (!samplerCtx) {
-    console.error("Sampler context not found", sampler);
-    return;
+    console.error(
+      "AsciiRenderer: could not get the sampler 2D context",
+      sampler,
+    );
+    return null;
   }
 
   let lastWidth = 0;
-  const layout = (width: number): void => {
-    if (width === lastWidth) return;
-    lastWidth = width;
+  let lastRatio = 0;
+  let lastFont = "";
 
+  const layout = (width: number): void => {
+    // A ratio below 1 would make the canvas lower-resolution than its display size
+    const ratio = clamp(window.devicePixelRatio, 1, MAX_PIXEL_RATIO);
     const style = getComputedStyle(element);
     const font = getFont(style);
+
+    if (width === lastWidth && ratio === lastRatio && font === lastFont) return;
+    lastWidth = width;
+    lastRatio = ratio;
+    lastFont = font;
+
     const color = style.color;
 
-    const cellSize = measureCells(element, ctx, font);
+    const cellSize = measureCell(style, ctx, font);
     const grid = measureGrid(
       width,
       cellSize,
@@ -90,14 +107,25 @@ export default async function initAsciiRenderer(
     if (!grid) return;
 
     const brightness = sampleImage(samplerCtx, img, grid);
-    resizeCanvas(canvas, ctx, grid, cellSize, font, color);
+    resizeCanvas(canvas, ctx, grid, cellSize, font, color, ratio);
     draw(ctx, brightness, grid, cellSize);
   };
 
   const observer = new ResizeObserver((entries) => {
-    layout(entries[0].contentRect.width); //We're observing only one element here
+    layout(entries[0].contentRect.width); // We're observing only one element here
   });
   observer.observe(element);
+
+  const controller = new AbortController();
+  watchPixelRatio(() => layout(lastWidth), controller.signal);
+  window.addEventListener("resize", () => layout(lastWidth), {
+    signal: controller.signal,
+  });
+
+  return () => {
+    observer.disconnect();
+    controller.abort();
+  };
 }
 
 /**
@@ -105,15 +133,15 @@ export default async function initAsciiRenderer(
  *  Also sets `ctx.font`. Assumes monospace font, and that fonts have finished
  *  loading.
  */
-function measureCells(
-  element: HTMLElement,
+function measureCell(
+  style: CSSStyleDeclaration,
   ctx: CanvasRenderingContext2D,
   font: string,
 ): Cell {
   ctx.font = font;
 
   const width = ctx.measureText("M").width;
-  return { width, height: parseFloat(getComputedStyle(element).fontSize) };
+  return { width, height: parseFloat(style.fontSize) };
 }
 
 /**
@@ -162,9 +190,10 @@ function sampleImage(
   samplerCtx.drawImage(img, 0, 0, grid.columns, grid.rows);
   const pixels = samplerCtx.getImageData(0, 0, grid.columns, grid.rows).data;
 
-  const brightnessValues = new Float32Array(pixels.length / 4);
+  const cellCount = grid.rows * grid.columns;
+  const brightnessValues = new Float32Array(cellCount);
 
-  for (let i = 0; i < grid.rows * grid.columns; i++) {
+  for (let i = 0; i < cellCount; i++) {
     const offset = i * 4;
     const red = pixels[offset];
     const green = pixels[offset + 1];
@@ -189,12 +218,10 @@ function resizeCanvas(
   cell: Cell,
   font: string,
   color: string,
+  ratio: number,
 ): void {
   const cssWidth = grid.columns * cell.width;
   const cssHeight = grid.rows * cell.height;
-
-  // A ratio below 1 would make the canvas lower-resolution than its display size
-  const ratio = clamp(window.devicePixelRatio, 1, MAX_PIXEL_RATIO);
 
   canvas.style.width = `${cssWidth}px`;
   canvas.style.height = `${cssHeight}px`;
@@ -207,6 +234,10 @@ function resizeCanvas(
   ctx.textBaseline = "top";
 }
 
+/**
+ * Clears canvas and writes brightness grid as text. Expects context already
+ * set up by resizeCanvas
+ */
 function draw(
   ctx: CanvasRenderingContext2D,
   brightness: Float32Array,
@@ -224,6 +255,27 @@ function draw(
   }
 }
 
+/**
+ *  Calls `onChange` every time the device pixel ratio changes.
+ *  Stops its function when `signal` is aborted.
+ */
+function watchPixelRatio(onChange: () => void, signal: AbortSignal): void {
+  if (signal.aborted) return;
+
+  const query = window.matchMedia(
+    `(resolution: ${window.devicePixelRatio}dppx)`,
+  );
+  query.addEventListener(
+    "change",
+    () => {
+      onChange();
+      watchPixelRatio(onChange, signal);
+    },
+    { once: true, signal },
+  );
+}
+
+/** @returns the string for the font used in the page */
 function getFont(style: CSSStyleDeclaration): string {
   return `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
 }
@@ -245,7 +297,7 @@ function luma(red: number, green: number, blue: number): number {
  * from a selected ramp. Ramp must not be empty, luma is clamped between 0 and 1
  */
 function charForLuma(brightness: number, ramp: string = RAMP_STRING): string {
-  if (!ramp) throw new Error("ramp must not be empty");
+  if (!ramp) throw new Error("AsciiRenderer: ramp must not be empty");
 
   const brightnessClamped = clamp(brightness, 0, 1);
   const index = Math.round(brightnessClamped * (ramp.length - 1));
@@ -257,7 +309,7 @@ function charForLuma(brightness: number, ramp: string = RAMP_STRING): string {
  */
 function clamp(value: number, min: number, max: number): number {
   if (min > max)
-    throw new Error("Min value must not be greater or equal than max");
+    throw new Error("AsciiRenderer: min value must not be greater than max");
 
   return Math.min(Math.max(value, min), max);
 }
