@@ -16,6 +16,9 @@ const RAMP_STRING = " .:-=+*#%@";
 /** Max columns to preserve performance*/
 const MAX_COLUMNS = 160;
 
+/** Max total cells (columns × rows), to limit the work per frame */
+const MAX_CELLS = 15000;
+
 /** Cells at or below this threshold become empty, to prevent halos */
 const ALPHA_THRESHOLD = 128;
 
@@ -48,6 +51,7 @@ export default async function initAsciiRenderer(
   }
 
   const img = new Image();
+  img.crossOrigin = "anonymous";
   img.src = src;
   try {
     await img.decode();
@@ -107,7 +111,7 @@ export default async function initAsciiRenderer(
     if (!grid) return;
 
     const brightness = sampleImage(samplerCtx, img, grid);
-    resizeCanvas(canvas, ctx, grid, cellSize, font, color, ratio);
+    resizeCanvas(canvas, ctx, grid, cellSize, font, color, ratio, width);
     draw(ctx, brightness, grid, cellSize);
   };
 
@@ -163,15 +167,26 @@ function measureGrid(
   ].every((value) => value > 0);
   if (!valid) return null;
 
-  const columns = clamp(
+  const rowsFor = (columns: number): number => {
+    const gridWidth = columns * cellSize.width;
+    const gridHeight = (gridWidth * imgHeight) / imgWidth;
+    const exactRows = gridHeight / cellSize.height;
+
+    return Math.max(Math.round(exactRows), 1); // actual rows
+  };
+
+  let columns = clamp(
     Math.floor(containerWidth / cellSize.width),
     1,
     MAX_COLUMNS,
   );
-  const gridWidth = columns * cellSize.width;
-  const gridHeight = (gridWidth * imgHeight) / imgWidth;
-  const exactRows = gridHeight / cellSize.height;
-  const rows = Math.max(Math.round(exactRows), 1);
+  let rows = rowsFor(columns);
+
+  if (columns * rows > MAX_CELLS) {
+    const factor = MAX_CELLS / (columns * rows);
+    columns = Math.max(Math.floor(columns / Math.sqrt(factor)), 1);
+    rows = rowsFor(columns);
+  }
 
   return { columns, rows };
 }
@@ -208,8 +223,8 @@ function sampleImage(
 }
 
 /**
- * Clears canvas and resets its context to allow drawing with
- * a specifically sized grid
+ * Sizes the canvas to fill the container width. The grid is scaled to
+ * fill the container. Resizing clears the canvas and resets the context
  */
 function resizeCanvas(
   canvas: HTMLCanvasElement,
@@ -219,16 +234,18 @@ function resizeCanvas(
   font: string,
   color: string,
   ratio: number,
+  containerWidth: number,
 ): void {
-  const cssWidth = grid.columns * cell.width;
-  const cssHeight = grid.rows * cell.height;
+  const gridWidth = grid.columns * cell.width;
+  const scale = containerWidth / gridWidth;
+  const displayHeight = grid.rows * cell.height * scale;
 
-  canvas.style.width = `${cssWidth}px`;
-  canvas.style.height = `${cssHeight}px`;
-  canvas.width = Math.round(cssWidth * ratio);
-  canvas.height = Math.round(cssHeight * ratio);
+  canvas.style.width = `${containerWidth}px`;
+  canvas.style.height = `${displayHeight}px`;
+  canvas.width = Math.round(containerWidth * ratio);
+  canvas.height = Math.round(displayHeight * ratio);
 
-  ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+  ctx.setTransform(ratio * scale, 0, 0, ratio * scale, 0, 0);
   ctx.font = font;
   ctx.fillStyle = color;
   ctx.textBaseline = "top";

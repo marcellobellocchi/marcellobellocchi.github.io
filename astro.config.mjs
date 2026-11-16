@@ -10,4 +10,9 @@ export default defineConfig({
   vite: {
     plugins: [tailwindcss()],
   },
+
+  image: {
+    // Here go the domains of the sites you download the photos from
+    domains: [],
+  },
 });

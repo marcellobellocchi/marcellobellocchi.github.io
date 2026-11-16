@@ -1,16 +1,38 @@
 ---
+import { getImage, Image } from "astro:assets";
 import type { ImageMetadata } from "astro";
 
 interface Props {
-  image: ImageMetadata;
+  image: ImageMetadata | string;
+  alt: string;
 }
 
-const { image } = Astro.props;
+const { image, alt } = Astro.props;
+const sampled = await getImage({
+  src: image,
+  width: 640,
+  format: "webp",
+  inferSize: true,
+});
 ---
 
-<div class="ascii-renderer font-mono" data-src={image.src}>
-  <canvas></canvas>
-</div>
+<figure
+  class="ascii-renderer font-mono"
+  data-src={sampled.src}
+  style={{
+    aspectRatio: `${sampled.attributes.width} / ${sampled.attributes.height}`,
+  }}
+>
+  <canvas aria-hidden="true" class="block"></canvas>
+  <figcaption class="sr-only">{alt}</figcaption>
+  <noscript>
+    {typeof image == "string" ? (
+      <Image src={image} alt="" inferSize={true} />
+    ) : (
+      <Image src={image} alt="" />
+    )}
+  </noscript>
+</figure>
 <script>
   import initAsciiRenderer from "../scripts/ascii-renderer";
 
