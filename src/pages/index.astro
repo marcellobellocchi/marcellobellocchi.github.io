@@ -1,7 +1,44 @@
 ---
 import Layout from "../layouts/Layout.astro";
+import AsciiLens from "../components/AsciiLens.astro";
+import portrait from "../assets/lab/portrait.png";
 ---
 
 <Layout title="Marcello Bellocchi - Sviluppatore">
-  <h1 class="text-4x1 font-bold">Test</h1>
+  <!-- The stage is taller than the screen: scrolling through it coarsens the portrait -->
+  <div data-scroll-stage class="h-[220vh] font-mono text-sm">
+    <section class="sticky top-0 grid h-screen overflow-hidden">
+      <AsciiLens
+        image={portrait}
+        alt="Ritratto disegnato con caratteri"
+        palette="page"
+        class="absolute top-1/2 right-[6vw] w-[min(92vh,62vw)] -translate-y-1/2 max-md:right-1/2 max-md:w-[95vw] max-md:translate-x-1/2"
+      />
+
+      <header class="relative z-10 flex flex-wrap justify-between gap-x-8 gap-y-3 self-start p-[clamp(16px,4vw,56px)]">
+        <p class="m-0">Sviluppatore software</p>
+        <nav class="flex gap-6">
+          <a class="underline underline-offset-4" href="#cv">
+            CV
+          </a>
+          <a class="underline underline-offset-4" href="#contatti">
+            Email
+          </a>
+          <a class="underline underline-offset-4" href="#github">
+            GitHub
+          </a>
+        </nav>
+      </header>
+
+      <h1 class="font-display pointer-events-none absolute bottom-[clamp(16px,5vh,56px)] left-[clamp(16px,4vw,56px)] z-10 m-0 text-[clamp(64px,14vw,230px)] leading-[0.9] text-(--page-accent,#22226a) uppercase">
+        Marcello
+        <br />
+        Bellocchi
+      </h1>
+
+      <p class="absolute right-[clamp(16px,4vw,56px)] bottom-[clamp(16px,5vh,56px)] z-10 m-0 bg-(--page-bg,#fff) px-2 py-1 text-xs opacity-70 max-md:hidden">
+        muovi per mettere a fuoco · trascina per sparpagliare · scorri
+      </p>
+    </section>
+  </div>
 </Layout>

@@ -1,1 +1,15 @@
 @import "tailwindcss";
+
+@theme {
+  --font-display: "Big Shoulders Display", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+}
+
+/* --page-* are set from the hero image by AsciiLens */
+body {
+  background: var(--page-bg, #fff);
+  color: var(--page-fg, #111);
+  transition:
+    background-color 0.6s,
+    color 0.6s;
+}

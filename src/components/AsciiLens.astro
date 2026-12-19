@@ -1,0 +1,38 @@
+---
+import { getImage, Image } from "astro:assets";
+import type { ImageMetadata } from "astro";
+
+interface Props {
+  image: ImageMetadata;
+  alt: string;
+  /** "page" exposes the image's colours as --page-bg, --page-fg and --page-accent */
+  palette?: "page";
+  class?: string;
+}
+
+const { image, alt, palette, class: className } = Astro.props;
+const sampled = await getImage({ src: image, width: 512, format: "webp" });
+---
+
+<figure
+  class:list={["ascii-lens m-0 aspect-square font-mono", className]}
+  data-src={sampled.src}
+  data-palette={palette}
+>
+  <canvas
+    aria-hidden="true"
+    class="block size-full cursor-crosshair touch-pan-y"
+  ></canvas>
+  <figcaption class="sr-only">{alt}</figcaption>
+  <noscript>
+    <Image src={image} alt="" class="size-full object-cover" />
+  </noscript>
+</figure>
+
+<script>
+  import initAsciiLens from "../scripts/ascii-lens";
+
+  document.querySelectorAll<HTMLElement>(".ascii-lens").forEach((element) => {
+    void initAsciiLens(element);
+  });
+</script>
