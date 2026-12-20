@@ -1,8 +1,262 @@
 @use "./variables.scss" as *;
 
+// The notes as a lab notebook: graph paper, the condensed uppercase title of the
+// home page, IBM Plex Mono for the structure (headings, callout titles, tables,
+// captions) and the night-blue accent of the portrait. Colors come from the theme
+// variables, so light and dark mode both follow quartz.config.yaml.
+
+:root {
+  --grid-line: color-mix(in srgb, var(--secondary) 7%, transparent);
+  --grid-size: 28px;
+  --mono: var(--codeFont);
+}
+
+// ---------- page ----------
+
+body {
+  background-image:
+    linear-gradient(var(--grid-line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
+  background-size: var(--grid-size) var(--grid-size);
+  background-attachment: fixed;
+  caret-color: var(--secondary);
+}
+
+::selection {
+  background: var(--secondary);
+  color: var(--light);
+}
+
 // Like the name on the home page: condensed, heavy and uppercase
 .page-title {
   text-transform: uppercase;
   letter-spacing: 0.01em;
   line-height: 0.95;
+  font-size: 2.6rem;
+
+  a {
+    color: var(--secondary);
+    background: none;
+  }
+}
+
+// ---------- headings ----------
+
+// the note's title
+.article-title {
+  font-family: var(--titleFont);
+  font-weight: 900;
+  text-transform: uppercase;
+  font-size: clamp(2.4rem, 5vw, 3.6rem);
+  line-height: 0.95;
+  letter-spacing: 0.01em;
+  color: var(--secondary);
+}
+
+article {
+  // "## Titolo" reads like a section of a source file
+  & h2 {
+    font-family: var(--mono);
+    padding-bottom: 0.35rem;
+    border-bottom: 2px solid var(--secondary);
+
+    &::before {
+      content: "## ";
+      color: var(--tertiary);
+      opacity: 0.55;
+    }
+  }
+
+  & h3 {
+    font-family: var(--mono);
+
+    &::before {
+      content: "### ";
+      color: var(--tertiary);
+      opacity: 0.45;
+    }
+  }
+}
+
+// ---------- links ----------
+
+a.internal {
+  background-color: transparent;
+  color: var(--secondary);
+  padding: 0 0.1rem;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  text-decoration-color: color-mix(in srgb, var(--secondary) 40%, transparent);
+  transition:
+    background-color 0.15s,
+    color 0.15s;
+
+  &:hover {
+    background-color: var(--secondary);
+    color: var(--light);
+    text-decoration-color: transparent;
+  }
+
+  // a link to a note that does not exist yet
+  &.broken {
+    opacity: 0.6;
+    text-decoration-style: dashed;
+  }
+}
+
+// ---------- callouts ----------
+// Flat cards with a thick left edge, a mono uppercase title and an offset shadow
+// in the callout's own color. Only borders, background and the title change:
+// margins inside the callout are left to Quartz, so folding still works.
+
+.callout {
+  border: 1px solid var(--border);
+  border-left: 5px solid var(--color);
+  border-radius: 2px;
+  box-shadow: 4px 4px 0 var(--border);
+
+  // Definizione
+  &[data-callout="info"] {
+    --color: #5b5bd6;
+    --border: #5b5bd633;
+    --bg: #5b5bd60d;
+  }
+
+  // Teoremi, regole, metodi
+  &[data-callout="tip"] {
+    --color: #1f9d6b;
+    --border: #1f9d6b33;
+    --bg: #1f9d6b0d;
+  }
+
+  // Esempi
+  &[data-callout="example"] {
+    --color: #9b6bd6;
+    --border: #9b6bd633;
+    --bg: #9b6bd60d;
+  }
+
+  // Attenzione
+  &[data-callout="warning"] {
+    --color: #e0703a;
+    --border: #e0703a33;
+    --bg: #e0703a0d;
+  }
+
+  // Esercizi
+  &[data-callout="todo"] {
+    --color: #c79a12;
+    --border: #c79a1233;
+    --bg: #c79a120d;
+  }
+
+  // Soluzioni: dashed, like a sheet folded over
+  &[data-callout="success"] {
+    --color: #2f9e57;
+    --border: #2f9e5740;
+    --bg: transparent;
+    border-style: dashed;
+    border-left-style: solid;
+    box-shadow: none;
+  }
+
+  // Dimostrazioni: quieter, they are only for the oral exam
+  &[data-callout="abstract"] {
+    --color: var(--gray);
+    --border: color-mix(in srgb, var(--gray) 30%, transparent);
+    --bg: transparent;
+    box-shadow: none;
+  }
+}
+
+.callout-title .callout-title-inner,
+.callout-title .callout-title-inner > p {
+  font-family: var(--mono);
+  font-size: 0.82rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+// ---------- tables ----------
+
+.table-container > table {
+  border-collapse: collapse;
+  border: 1px solid var(--lightgray);
+}
+
+th {
+  font-family: var(--mono);
+  font-size: 0.85rem;
+  color: var(--secondary);
+  background-color: var(--highlight);
+  border-bottom: 2px solid var(--secondary);
+}
+
+tbody tr:nth-child(even) {
+  background-color: color-mix(in srgb, var(--highlight) 50%, transparent);
+}
+
+// ---------- images and captions ----------
+// The diagrams are transparent SVGs: they sit on a card of finer graph paper, and
+// the italic line right after them becomes a "fig." caption
+
+article img {
+  border-radius: 2px;
+  padding: 0.75rem;
+  border: 1px solid var(--lightgray);
+  background-color: var(--light);
+  background-image:
+    linear-gradient(var(--grid-line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
+  background-size: 14px 14px;
+  box-sizing: border-box;
+}
+
+// Quartz wraps every block in a div.el-*: the caption is the paragraph right
+// after the one holding the image
+article .el-p:has(img) + .el-p > p > em:only-child {
+  display: block;
+  font-family: var(--mono);
+  font-style: normal;
+  font-size: 0.8rem;
+  color: var(--gray);
+  margin-top: -0.5rem;
+
+  &::before {
+    content: "fig. ";
+    color: var(--tertiary);
+  }
+}
+
+// ---------- code, math, misc ----------
+
+:not(pre) > code {
+  border: 1px solid var(--lightgray);
+  border-radius: 2px;
+  padding: 0.05rem 0.3rem;
+}
+
+hr {
+  height: 0;
+  background: none;
+  border: none;
+  border-top: 2px dashed var(--lightgray);
+}
+
+// the "← Precedente · ↑ Indice · Successivo →" line at the bottom of each note
+article .el-hr + .el-p:last-child > p {
+  font-family: var(--mono);
+  font-size: 0.85rem;
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--gray) transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  a.internal {
+    transition: none;
+  }
 }
