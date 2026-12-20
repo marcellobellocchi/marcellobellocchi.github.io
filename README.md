@@ -23,6 +23,10 @@ Other scripts:
 - `npm run format` runs Prettier
 - `npm run check` type-checks the project
 
+## Notes
+
+My university notes are published at https://marcellobellocchi.github.io/notes. They come from the [notes](https://github.com/marcellobellocchi/notes) repository and are built with [Quartz](https://quartz.jzhao.xyz).
+
 ## License
 
 The code is MIT licensed, see [LICENSE.md](LICENSE.md).

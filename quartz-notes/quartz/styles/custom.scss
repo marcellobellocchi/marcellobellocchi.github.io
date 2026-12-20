@@ -1,0 +1,8 @@
+@use "./variables.scss" as *;
+
+// Like the name on the home page: condensed, heavy and uppercase
+.page-title {
+  text-transform: uppercase;
+  letter-spacing: 0.01em;
+  line-height: 0.95;
+}

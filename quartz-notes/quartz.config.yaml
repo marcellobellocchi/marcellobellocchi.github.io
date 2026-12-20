@@ -1,0 +1,54 @@
+# Quartz configuration for the notes published at /notes.
+# The notes live in github.com/marcellobellocchi/notes; Quartz itself is not
+# stored anywhere: the deploy workflow downloads it at build time.
+extends: default
+configuration:
+  pageTitle: Notes
+  locale: it-IT
+  baseUrl: marcellobellocchi.github.io/notes
+  ignorePatterns:
+    - private
+    - Privato
+    - templates
+    - .obsidian
+    - .github
+    - README.md
+  # Theme matching the home page (src/styles/global.css and the palette that
+  # src/scripts/ascii-lens.ts reads from the portrait): white and near-black,
+  # a night-blue accent, Big Shoulders Display and the IBM Plex family.
+  theme:
+    fontOrigin: googleFonts
+    cdnCaching: true
+    typography:
+      title:
+        name: Big Shoulders Display
+        weights: [900]
+      header:
+        name: IBM Plex Mono
+        weights: [600]
+      body:
+        name: IBM Plex Sans
+        weights: [400, 600]
+        includeItalic: true
+      code: IBM Plex Mono
+    colors:
+      lightMode:
+        light: "#ffffff"
+        lightgray: "#e6e6ea"
+        gray: "#8e8e98"
+        darkgray: "#1f1f25"
+        dark: "#0c0c10"
+        secondary: "#22226a"
+        tertiary: "#4f4fc4"
+        highlight: rgba(34, 34, 106, 0.08)
+        textHighlight: "#fff23688"
+      darkMode:
+        light: "#0c0c10"
+        lightgray: "#26262e"
+        gray: "#6b6b76"
+        darkgray: "#d8d8de"
+        dark: "#f5f5f5"
+        secondary: "#a3a5f5"
+        tertiary: "#c6c7ff"
+        highlight: rgba(163, 165, 245, 0.12)
+        textHighlight: "#b3aa0288"

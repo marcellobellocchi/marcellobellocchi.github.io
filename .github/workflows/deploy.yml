@@ -1,35 +1,73 @@
 name: Deploy to GitHub Pages
 
 on:
-  # Trigger the workflow every time you push to the `main` branch
-  # Using a different branch name? Replace `main` with your branch’s name
+  # Every push to main rebuilds the whole site
   push:
     branches: [main]
-  # Allows you to run this workflow manually from the Actions tab on GitHub.
+  # Started by hand, or by the notes repository (marcellobellocchi/notes)
+  # after a push there, with notes_only=true
   workflow_dispatch:
+    inputs:
+      notes_only:
+        description: "Started by the notes repository: only the notes changed"
+        type: boolean
+        default: false
 
-# Allow this job to clone the repo and create a page deployment
+run-name: ${{ inputs.notes_only && 'Update notes' || github.event.head_commit.message || 'Deploy site' }}
+
 permissions:
   contents: read
   pages: write
   id-token: write
 
+# Deployments run one at a time, in order
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout your repository using git
+      - name: Check out the site
         uses: actions/checkout@v7
-      - name: Install, build, and upload your site
-        uses:
-          withastro/action@v6
-          # with:
-          # path: . # The root location of your Astro project inside the repository. (optional)
-          # node-version: 24 # The specific version of Node that should be used to build your site. Defaults to 24. (optional)
-          # package-manager: pnpm@latest # The Node package manager that should be used to install dependencies and build your site. Automatically detected based on your lockfile. (optional)
-          # build-cmd: pnpm run build # The command to run to build your site. Runs the package build script/task by default. (optional)
-          # env:
-        # PUBLIC_POKEAPI: 'https://pokeapi.co/api/v2' # Use single quotation marks for the variable value. (optional)
+
+      - name: Check out the notes
+        uses: actions/checkout@v7
+        with:
+          repository: marcellobellocchi/notes
+          path: _notes
+          fetch-depth: 0 # full history, for the created and modified dates
+
+      - name: Build the notes with Quartz
+        id: quartz
+        uses: quartz-community/action@v1
+        with:
+          directory: _notes
+          config: quartz-notes/quartz.config.yaml
+          quartz-version: 5.5.0
+          upload-pages-artifact: false
+
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Build the site
+        run: |
+          npm ci
+          npm run build
+
+      - name: Put the notes under /notes
+        run: |
+          mkdir -p dist/notes
+          cp -R "${{ steps.quartz.outputs.output }}/." dist/notes/
+
+      - name: Upload the site
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist
 
   deploy:
     needs: build

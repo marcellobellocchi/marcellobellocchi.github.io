@@ -25,3 +25,5 @@ pnpm-debug.log*
 
 # vscode setting folder
 .vscode/
+# notes checked out by the deploy workflow
+_notes/
