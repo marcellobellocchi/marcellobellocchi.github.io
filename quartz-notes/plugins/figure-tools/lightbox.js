@@ -333,5 +333,29 @@ function setup() {
   }
 }
 
+// The "pencil" filter of light mode: the diagrams look drawn by an unsteady
+// hand (a small displacement) with a grainy line (a noise mask). The CSS uses
+// it only once html.ft-drawn is set, so that it never points to a missing
+// filter. It sits outside <body>, which Quartz replaces on every navigation.
+function addPencil() {
+  if (!document.getElementById("ft-pencil")) {
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg")
+    svg.setAttribute("aria-hidden", "true")
+    svg.setAttribute("width", "0")
+    svg.setAttribute("height", "0")
+    svg.style.cssText = "position:absolute;width:0;height:0;overflow:hidden"
+    svg.innerHTML =
+      '<filter id="ft-pencil" x="-2%" y="-2%" width="104%" height="104%" color-interpolation-filters="sRGB">' +
+      '<feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="3" result="w"/>' +
+      '<feDisplacementMap in="SourceGraphic" in2="w" scale="3" xChannelSelector="R" yChannelSelector="G" result="d"/>' +
+      '<feTurbulence type="fractalNoise" baseFrequency="0.6" numOctaves="2" seed="8" result="g"/>' +
+      '<feColorMatrix in="g" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 2.2 0 0 0 -0.1" result="m"/>' +
+      '<feComposite in="d" in2="m" operator="in"/></filter>'
+    document.documentElement.append(svg)
+  }
+  document.documentElement.classList.add("ft-drawn")
+}
+
+addPencil()
 document.addEventListener("nav", setup)
 document.addEventListener("render", setup)

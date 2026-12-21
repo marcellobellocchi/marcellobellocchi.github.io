@@ -2,11 +2,12 @@
    controls of the interactive diagrams. Uses Quartz's theme variables. */
 
 :root {
-  --ft-blue: #2f6fd6;
-  --ft-green: #1c8a50;
-  --ft-red: #d23f3f;
-  --ft-purple: #7353d8;
-  --ft-gray: #6f7680;
+  /* light mode: ink tones for the cream paper */
+  --ft-blue: #2b5fb4;
+  --ft-green: #1b7a49;
+  --ft-red: #bb3b33;
+  --ft-purple: #6649b8;
+  --ft-gray: #7a7366;
 }
 :root[saved-theme="dark"] {
   --ft-blue: #4f8ff7;
@@ -313,6 +314,7 @@ input[type="range"].ft-range {
   box-shadow: inset 4px 0 0 var(--secondary);
   overflow-x: auto;
 }
+/* light mode: the site's theme draws it with crayons (custom.scss) */
 .ft-out b {
   color: var(--secondary);
   font-weight: 600;

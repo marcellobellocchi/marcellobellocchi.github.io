@@ -1,4 +1,7 @@
 @use "./variables.scss" as *;
+@use "sass:string";
+@use "sass:math";
+@use "sass:list";
 
 // The notes as a lab notebook: graph paper, the condensed uppercase title of the
 // home page, IBM Plex Mono for the structure (headings, callout titles, tables,
@@ -20,6 +23,21 @@ body {
   background-size: var(--grid-size) var(--grid-size);
   background-attachment: fixed;
   caret-color: var(--secondary);
+}
+
+// Light mode looks like a sheet of paper: a faint fibre grain over the cream
+// background (theme color "light") and a slightly darker edge, like an old page.
+:root:not([saved-theme="dark"]) body {
+  background-image:
+    linear-gradient(var(--grid-line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid-line) 1px, transparent 1px),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.35 0 0 0 0 0.28 0 0 0 0 0.16 0 0 0 0.09 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
+    radial-gradient(ellipse at center, transparent 55%, rgba(120, 95, 50, 0.1));
+  background-size:
+    var(--grid-size) var(--grid-size),
+    var(--grid-size) var(--grid-size),
+    240px 240px,
+    100% 100%;
 }
 
 ::selection {
@@ -172,6 +190,41 @@ a.internal {
     --border: color-mix(in srgb, var(--gray) 30%, transparent);
     background-color: var(--light);
     box-shadow: inset 5px 0 0 var(--color);
+  }
+}
+
+// On the cream paper of light mode the screen colors above look too bright:
+// darker, less saturated "ink" versions of the same hues. Cool hues (indigo,
+// violet) get less color in the background, or the cream turns grey-lilac.
+:root:not([saved-theme="dark"]) .callout {
+  --tint: 7%;
+  --border: color-mix(in srgb, var(--color) 24%, transparent);
+  background-color: color-mix(in srgb, var(--color) var(--tint), var(--light));
+
+  &[data-callout="info"] {
+    --color: #4a4ab4;
+    --tint: 4.5%;
+  }
+  &[data-callout="tip"] {
+    --color: #1b8461;
+  }
+  &[data-callout="example"] {
+    --color: #8155bb;
+    --tint: 4.5%;
+  }
+  &[data-callout="warning"] {
+    --color: #c4602f;
+  }
+  &[data-callout="todo"] {
+    --color: #a58010;
+  }
+  &[data-callout="success"] {
+    --color: #2a874c;
+    background-color: var(--light);
+  }
+  &[data-callout="abstract"] {
+    --border: color-mix(in srgb, var(--gray) 30%, transparent);
+    background-color: var(--light);
   }
 }
 
@@ -340,5 +393,496 @@ article .el-hr + .el-p:last-child > p {
 @media (prefers-reduced-motion: reduce) {
   a.internal {
     transition: none;
+  }
+}
+
+// ---------- crayon (light mode only) ----------
+// On the paper of light mode everything that is drawn around the text looks
+// drawn by hand with pastels: wobbly, grainy outlines (each box gets one of
+// three variants, so they do not all look the same), hatched fills, crayon
+// underlines and bullets, and a grey pencil for the quieter parts (search,
+// properties, graph, code). They are small SVG images with filters (a
+// displacement for the wobble, a noise mask for the grain), built here for
+// each color: outlines are border-images, so they fit boxes of any size.
+// Dark mode keeps the flat look.
+
+@function str-replace($s, $find, $with) {
+  $i: string.index($s, $find);
+  @if $i {
+    @return string.slice($s, 1, $i - 1) + $with +
+      str-replace(string.slice($s, $i + string.length($find)), $find, $with);
+  }
+  @return $s;
+}
+
+@function svg-url($svg) {
+  $svg: str-replace($svg, "%", "%25");
+  $svg: str-replace($svg, "<", "%3C");
+  $svg: str-replace($svg, ">", "%3E");
+  $svg: str-replace($svg, "#", "%23");
+  @return url("data:image/svg+xml,#{$svg}");
+}
+
+$crayon-seeds: (4, 11, 23);
+
+// wobble + grain, shared by outlines, lines and dots
+@function crayon-filter($id, $wobble, $seed: 4, $freq: 0.018, $grain: -0.45) {
+  @return "<filter id='#{$id}' x='-5%' y='-5%' width='110%' height='110%'>" +
+    "<feTurbulence type='fractalNoise' baseFrequency='#{$freq}' numOctaves='2' seed='#{$seed}' result='w'/>" +
+    "<feDisplacementMap in='SourceGraphic' in2='w' scale='#{$wobble}' xChannelSelector='R' yChannelSelector='G' result='d'/>" +
+    "<feTurbulence type='fractalNoise' baseFrequency='0.12' numOctaves='3' seed='#{$seed + 5}' result='g'/>" +
+    "<feColorMatrix in='g' type='matrix' values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 2.4 0 0 0 #{$grain}' result='m'/>" +
+    "<feComposite in='d' in2='m' operator='in'/></filter>";
+}
+
+// The four sides of an outline in a 360x360 image, for three hands: the
+// strokes overshoot the corners, as when a box is drawn line by line.
+$crayon-sides: (
+  ("M5 15 Q180 12 355 16", "M345 4 Q348 180 344 355", "M4 345 Q180 349 354 344", "M15 4 Q12 180 16 356"),
+  ("M2 16 Q170 18 358 13", "M344 1 Q341 190 346 358", "M6 344 Q190 341 357 347", "M14 6 Q17 170 13 359"),
+  ("M7 14 Q200 17 353 15", "M346 6 Q343 160 345 353", "M1 346 Q170 343 359 345", "M16 2 Q13 190 15 354")
+);
+
+// Outline, sliced at 30 (the strokes sit in the middle of the slice). A second,
+// fainter pass slightly off the first gives the doubled line of a crayon.
+// $left is the width of the left side: thicker for callouts, like their edge.
+@function crayon-frame($color, $left: 7, $dash: "", $v: 1, $width: 7) {
+  $d: "";
+  @if $dash != "" {
+    $d: " stroke-dasharray='#{$dash}'";
+  }
+  $sides: list.nth($crayon-sides, $v);
+  $paths: "";
+  @for $i from 1 through 4 {
+    $w: if($i == 4, $left, $width);
+    $paths: $paths + "<path d='#{list.nth($sides, $i)}' stroke-width='#{$w}'/>";
+  }
+  @return svg-url(
+    "<svg xmlns='http://www.w3.org/2000/svg' xmlns:xlink='http://www.w3.org/1999/xlink' width='360' height='360'>" +
+      crayon-filter("c", 9, list.nth($crayon-seeds, $v)) +
+      "<g filter='url(#c)' fill='none' stroke='#{$color}' stroke-linecap='round'#{$d}>" +
+      "<g id='s' stroke-opacity='0.85'>#{$paths}</g>" +
+      "<use xlink:href='#s' href='#s' transform='translate(2.5 3)' opacity='0.35'/></g></svg>"
+  );
+}
+
+// Hatched fill: a 200x200 tile of diagonal strokes on a light wash, with grain.
+// The lines are 8 apart and the noise is stitched, so the tiles join.
+@function crayon-fill($color, $wash: 0.06, $hatch: 0.09) {
+  $d: "";
+  @for $i from -26 through 26 {
+    $d: $d + "M#{$i * 8} 0L#{$i * 8 + 200} 200";
+  }
+  @return svg-url(
+    "<svg xmlns='http://www.w3.org/2000/svg' width='200' height='200'>" +
+      "<filter id='f' filterUnits='userSpaceOnUse' x='0' y='0' width='200' height='200'>" +
+      "<feTurbulence type='fractalNoise' baseFrequency='0.6' numOctaves='2' seed='3' stitchTiles='stitch' result='g'/>" +
+      "<feColorMatrix in='g' type='matrix' values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 2.6 0 0 0 -0.75' result='m'/>" +
+      "<feComposite in='SourceGraphic' in2='m' operator='in'/></filter>" +
+      "<g filter='url(#f)'><rect width='200' height='200' fill='#{$color}' fill-opacity='#{$wash}'/>" +
+      "<path d='#{$d}' stroke='#{$color}' stroke-opacity='#{$hatch}' stroke-width='2.2'/></g></svg>"
+  );
+}
+
+// Dense crayon fill, for the highlighter: the color laid on thick, with the
+// paper showing through here and there.
+@function crayon-solid($color, $opacity: 0.6) {
+  @return svg-url(
+    "<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'>" +
+      "<filter id='f' filterUnits='userSpaceOnUse' x='0' y='0' width='160' height='160'>" +
+      "<feTurbulence type='fractalNoise' baseFrequency='0.5 0.9' numOctaves='2' seed='8' stitchTiles='stitch' result='g'/>" +
+      "<feColorMatrix in='g' type='matrix' values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1.6 0 0 0 0.05' result='m'/>" +
+      "<feComposite in='SourceGraphic' in2='m' operator='in'/></filter>" +
+      "<rect filter='url(#f)' width='160' height='160' fill='#{$color}' fill-opacity='#{$opacity}'/></svg>"
+  );
+}
+
+// Paper showing through a color laid on with a crayon: specks of the paper
+// color, over any background color (pressed buttons, bits, the hover state)
+@function crayon-speckle() {
+  @return svg-url(
+    "<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'>" +
+      "<filter id='f' filterUnits='userSpaceOnUse' x='0' y='0' width='160' height='160'>" +
+      "<feTurbulence type='fractalNoise' baseFrequency='0.45 0.8' numOctaves='3' seed='8' stitchTiles='stitch'/>" +
+      "<feColorMatrix type='matrix' values='0 0 0 0 0.945 0 0 0 0 0.918 0 0 0 0 0.855 3 0 0 0 -2.15'/></filter>" +
+      "<rect filter='url(#f)' width='160' height='160'/></svg>"
+  );
+}
+
+// A horizontal stroke, 360x24, repeated along the bottom of an element
+@function crayon-line($color, $width: 5, $v: 1, $opacity: 1, $dash: "") {
+  $d: "";
+  @if $dash != "" {
+    $d: " stroke-dasharray='#{$dash}'";
+  }
+  $curve: list.nth(("M-6 12 Q90 10 180 13 T366 12", "M-6 13 Q100 15 180 11 T366 13", "M-6 11 Q80 13 180 12 T366 11"), $v);
+  @return svg-url(
+    "<svg xmlns='http://www.w3.org/2000/svg' width='360' height='24'>" +
+      crayon-filter("l", 7, list.nth($crayon-seeds, $v), 0.03, -0.25) +
+      "<path filter='url(#l)' d='#{$curve}' fill='none' stroke='#{$color}' stroke-opacity='#{$opacity}' stroke-width='#{$width}' stroke-linecap='round'#{$d}/></svg>"
+  );
+}
+
+// A round scribble, for list bullets
+@function crayon-dot($color) {
+  @return svg-url(
+    "<svg xmlns='http://www.w3.org/2000/svg' width='9' height='9' viewBox='0 0 36 36'>" +
+      crayon-filter("d", 5, 6, 0.08) +
+      "<path filter='url(#d)' d='M18 7 C26 6 30 13 29 19 C28 27 20 30 14 28 C7 25 6 17 9 12 C12 8 17 9 21 11 C25 14 24 21 19 23 C15 24 12 20 14 16' fill='#{$color}' fill-opacity='0.55' stroke='#{$color}' stroke-width='4.5' stroke-linecap='round'/></svg>"
+  );
+}
+
+@mixin crayon-box($color, $left: 7, $dash: "", $v: 1, $width: 7, $small: false) {
+  border-style: solid;
+  border-color: transparent;
+  border-image: crayon-frame($color, $left, $dash, $v, $width) 30 stretch;
+  @if $small {
+    // buttons and fields: a finer outline, or the corners get crowded
+    border-image-width: 7px;
+    border-image-outset: 2px;
+  } @else {
+    border-image-width: 10px 10px 10px if($left > 7, 16px, 10px);
+    border-image-outset: 3px;
+  }
+  box-shadow: none;
+  border-radius: 0;
+}
+
+$crayon-secondary: "#22226a";
+$crayon-table: "#5a5a8c"; // tables: a softer blue than the headings
+$crayon-pencil: "#a0967f"; // grey pencil, for the quieter parts
+$crayon-marker: "#f2c230"; // highlighter
+$crayon-callouts: (
+  "info": "#4a4ab4",
+  "tip": "#1b8461",
+  "example": "#8155bb",
+  "warning": "#c4602f",
+  "todo": "#a58010",
+  "success": "#2a874c",
+  "abstract": "#968d7b",
+);
+
+:root:not([saved-theme="dark"]) {
+  // ----- headings, rules, links, lists, highlights -----
+
+  // the "## " headings: a crayon stroke instead of the ruled line
+  article h2 {
+    border-bottom: none;
+    padding-bottom: 0.5rem;
+    background: crayon-line($crayon-secondary, 7) no-repeat left bottom / 100% 8px;
+  }
+  @for $v from 2 through 3 {
+    article :nth-child(3n + #{$v}) > h2 {
+      background-image: crayon-line($crayon-secondary, 5, $v);
+    }
+  }
+
+  article hr {
+    border: none;
+    height: 10px;
+    background: crayon-line($crayon-pencil, 4, 2, 1, "26 16") repeat-x left center / 360px 10px;
+  }
+
+  // links: underlined with a thin crayon stroke
+  a.internal:not(.tag-link),
+  article a.external {
+    text-decoration: none;
+    background-image: crayon-line($crayon-secondary, 7, 1, 0.55);
+    background-repeat: no-repeat;
+    background-position: left bottom;
+    background-size: 100% 5px;
+    padding-bottom: 1px;
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+
+    &.broken {
+      background-image: crayon-line($crayon-secondary, 7, 1, 0.45, "14 12");
+    }
+  }
+
+  // bullets: a little scribbled dot
+  article ul > li {
+    list-style-image: crayon-dot($crayon-secondary);
+  }
+
+  // ==highlight==: a highlighter stroke
+  article .text-highlight,
+  article mark {
+    border-radius: 0;
+    background-color: transparent;
+    background-image: crayon-solid($crayon-marker, 0.6);
+    background-size: 160px 160px;
+    opacity: 1;
+    padding: 0 0.15rem;
+    color: inherit;
+  }
+  // ----- callouts -----
+
+  .callout {
+    border-width: 4px 4px 4px 8px;
+    padding-left: calc(1rem + 2px);
+    background-color: transparent;
+
+    @each $type, $color in $crayon-callouts {
+      &[data-callout="#{$type}"] {
+        @if $type == "success" {
+          // solutions: a dashed outline and no fill, like a folded sheet
+          @include crayon-box($color, 13, "22 10");
+          background-image: none;
+        } @else if $type == "abstract" {
+          // proofs: a quiet pencil outline
+          @include crayon-box($color, 11);
+          background-image: none;
+        } @else {
+          @include crayon-box($color, 13);
+          background-image: crayon-fill($color);
+        }
+
+        // its tables take the callout's color
+        .table-container table {
+          --th-fill: #{crayon-fill($color, 0.06, 0.1)};
+          --th-line: #{crayon-line($color, 6)};
+          --row-hl: #{crayon-fill($color, 0.1, 0.18)};
+        }
+      }
+    }
+  }
+
+  // ----- tables -----
+
+  // the card becomes a drawn frame that hugs the table
+  .table-container {
+    width: fit-content;
+    max-width: 100%;
+    padding: 0;
+    margin: 1.5rem 0;
+    border-width: 4px;
+    @include crayon-box($crayon-table);
+
+    & > table {
+      border: none;
+      box-shadow: none;
+      background-color: transparent;
+    }
+  }
+
+  // The lines between the rows are drawn by the cells, half by the cell above
+  // (its bottom edge) and half by the cell below (its top edge): the same image,
+  // so the halves join, and the stroke sits exactly on the edge between two
+  // rows. A highlighted row is colored up to those edges and its lines stay on
+  // top. Colors come from variables, which callouts change.
+  table {
+    --th-fill: #{crayon-fill($crayon-secondary, 0.05, 0.08)};
+    --th-line: #{crayon-line($crayon-secondary, 6)};
+    --row-line: #{crayon-line($crayon-pencil, 6, 2, 0.6)};
+    --row-hl: #{crayon-fill($crayon-secondary, 0.08, 0.16)};
+  }
+
+  // (the selector is stronger than the base ".callout .table-container th")
+  .table-container th:nth-child(n) {
+    border-bottom: none;
+    background-color: transparent;
+    background-image: var(--th-line), var(--th-fill);
+    background-repeat: no-repeat, repeat;
+    background-position: left 0 bottom -3px, 0 0;
+    background-size: 100% 6px, auto;
+  }
+
+  // no zebra stripes and no lines of the base theme
+  tbody tr {
+    border-bottom: none;
+
+    &:nth-child(n),
+    &:nth-child(n):hover {
+      background: none;
+    }
+  }
+
+  tbody td {
+    --top: var(--row-line);
+    --bottom: var(--row-line);
+    --hl: none;
+    background-image: var(--top), var(--bottom), var(--hl);
+    background-repeat: no-repeat, no-repeat, repeat;
+    background-position: left 0 top -3px, left 0 bottom -3px, 0 0;
+    background-size: 100% 6px, 100% 6px, auto;
+  }
+
+  // under the header: the other half of the header's line
+  tbody tr:first-child td {
+    --top: var(--th-line);
+  }
+
+  tbody tr:last-child td {
+    --bottom: none;
+  }
+
+  tbody tr:hover td {
+    --hl: var(--row-hl);
+  }
+
+  // a table inside a callout has the callout's frame already
+  .callout .table-container {
+    border: none;
+    border-image: none;
+    margin: 1rem 0;
+
+    & > table {
+      background-color: transparent;
+    }
+
+    tbody tr:nth-child(even) {
+      background-color: transparent;
+    }
+  }
+
+  // ----- code -----
+
+  article pre {
+    border-width: 3px;
+    @include crayon-box($crayon-pencil, 7, "", 2, 6);
+    background: crayon-fill($crayon-pencil, 0.07, 0.06);
+  }
+
+  // inline code: a light grey wash, as if rubbed with the side of a pencil
+  article :not(pre) > code {
+    border: none;
+    border-radius: 0;
+    background: crayon-fill($crayon-pencil, 0.16, 0.1);
+  }
+
+  // ----- the parts around the note, in pencil -----
+
+  .search > .search-button {
+    border-width: 2px;
+    @include crayon-box($crayon-pencil, 7, "", 3, 6, true);
+  }
+
+  .note-properties {
+    border-width: 3px;
+    @include crayon-box($crayon-pencil, 7, "", 2, 6);
+
+    .note-properties-header,
+    .note-properties-row {
+      border-bottom: none;
+      background: crayon-line($crayon-pencil, 4, 3, 0.8) no-repeat left bottom / 100% 5px;
+    }
+
+    .note-properties-row:last-child {
+      background: none;
+    }
+  }
+
+  // tags: little crayon-filled labels
+  a.internal.tag-link {
+    border-radius: 0;
+    text-decoration: none;
+    background: crayon-fill($crayon-secondary, 0.1, 0.14);
+  }
+
+  .graph > .graph-outer {
+    border-width: 3px;
+    border-radius: 0;
+    @include crayon-box($crayon-pencil, 7, "", 3, 6);
+  }
+
+  // ----- figure-tools -----
+
+  // the button under the images and the result boxes of the widgets
+  .ft-try {
+    border-width: 2px;
+    @include crayon-box($crayon-secondary, 7, "", 1, 7, true);
+
+    &:hover,
+    &:focus-visible {
+      background: crayon-speckle() var(--secondary);
+    }
+  }
+
+  .ft-out {
+    border-width: 4px 4px 4px 8px;
+    @include crayon-box($crayon-secondary, 13);
+    background: crayon-fill($crayon-secondary);
+  }
+
+  // buttons, tabs and fields of the viewer and the widgets
+  .ft-btn,
+  .ft-tab,
+  .ft-icon,
+  .ft-in {
+    border-width: 2px;
+    @include crayon-box($crayon-pencil, 7, "", 2, 6, true);
+    background: transparent;
+  }
+
+  .ft-seg .ft-btn + .ft-btn,
+  .ft-tab + .ft-tab,
+  .ft-icon + .ft-icon {
+    margin-left: 2px;
+  }
+
+  .ft-btn:hover,
+  .ft-tab:hover,
+  .ft-icon:hover {
+    background: crayon-fill($crayon-secondary, 0.06, 0.12);
+  }
+
+  .ft-btn[aria-pressed="true"],
+  .ft-tab[aria-pressed="true"] {
+    @include crayon-box($crayon-secondary, 7, "", 1, 6, true);
+    background: crayon-speckle() var(--secondary);
+  }
+
+  .ft-in[aria-invalid="true"] {
+    @include crayon-box("#bb3b33", 7, "", 1, 6, true);
+  }
+
+  .ft-bar {
+    border-bottom: none;
+    background: var(--light) crayon-line($crayon-pencil, 4, 1, 0.9) no-repeat left bottom / 100% 5px;
+  }
+
+  // the bits: a pencil outline, the colored band of their field drawn at the
+  // bottom, and when they are 1 the field's color laid on with a crayon
+  .ft-bit {
+    border-width: 2px;
+    @include crayon-box($crayon-pencil, 7, "", 3, 6, true);
+    background:
+      linear-gradient(var(--c, transparent), var(--c, transparent)) no-repeat left bottom / 100% 3px,
+      crayon-speckle() repeat left top / 160px 160px;
+
+    &[aria-pressed="true"] {
+      background: crayon-speckle() var(--c, var(--secondary));
+    }
+  }
+}
+
+// Diagrams and widgets: drawn by a slightly unsteady hand. The filter is put
+// in the page by figure-tools, which then sets html.ft-drawn: without it the
+// filter would point to nothing, and some browsers would hide the image.
+html.ft-drawn:not([saved-theme="dark"]) {
+  article img[src$=".svg"] {
+    filter: url(#ft-pencil) brightness(0.82) saturate(1.15);
+  }
+
+  .ft-w svg,
+  .ft-stage img.ft-vector {
+    filter: url(#ft-pencil);
+  }
+}
+
+// The three hands, picked by the position of the box on the page (the boxes
+// are wrapped one per element, so this alternates them along the note)
+@for $v from 2 through 3 {
+  @each $type, $color in $crayon-callouts {
+    $left: if($type == "abstract", 11, 13);
+    $dash: if($type == "success", "22 10", "");
+    :root:not([saved-theme="dark"]) :nth-child(3n + #{$v}) > .callout[data-callout="#{$type}"] {
+      border-image: crayon-frame($color, $left, $dash, $v) 30 stretch;
+    }
+  }
+
+  :root:not([saved-theme="dark"]) :nth-child(3n + #{$v}) > .table-container {
+    border-image: crayon-frame($crayon-table, 7, "", $v) 30 stretch;
   }
 }

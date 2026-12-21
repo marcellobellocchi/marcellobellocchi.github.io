@@ -4,7 +4,7 @@ import { h, s, seg } from "./_ui.js"
 import { exprHTML, minimize, termHTML, cubeMinterms } from "./_logic.js"
 
 const GRAY2 = [0, 1, 3, 2]
-const COLORS = ["var(--ft-blue)", "var(--ft-red)", "var(--ft-green)", "var(--ft-purple)", "#d6922f", "#2fa8b3", "#c2569b", "#7d8a2f"]
+const COLORS = ["var(--ft-blue)", "var(--ft-red)", "var(--ft-green)", "var(--ft-purple)", "#c0822a", "#2a8f99", "#ad4d8a", "#6f7b2a"]
 
 export default function mount(root) {
   let n = 4
