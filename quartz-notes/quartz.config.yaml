@@ -52,3 +52,12 @@ configuration:
         tertiary: "#c6c7ff"
         highlight: rgba(163, 165, 245, 0.12)
         textHighlight: "#b3aa0288"
+plugins:
+  # Click-to-zoom for the images and interactive versions of some diagrams.
+  # It lives in this repository (quartz-notes/plugins/figure-tools): the deploy
+  # workflow gets it from here at build time, at the commit on main.
+  - source:
+      repo: https://github.com/marcellobellocchi/marcellobellocchi.github.io.git
+      subdir: quartz-notes/plugins/figure-tools
+      name: figure-tools
+    enabled: true

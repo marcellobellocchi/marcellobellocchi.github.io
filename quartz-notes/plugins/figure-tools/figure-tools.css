@@ -1,0 +1,385 @@
+/* figure-tools: full screen viewer for the images of the notes, and the
+   controls of the interactive diagrams. Uses Quartz's theme variables. */
+
+:root {
+  --ft-blue: #2f6fd6;
+  --ft-green: #1c8a50;
+  --ft-red: #d23f3f;
+  --ft-purple: #7353d8;
+  --ft-gray: #6f7680;
+}
+:root[saved-theme="dark"] {
+  --ft-blue: #4f8ff7;
+  --ft-green: #2fb36b;
+  --ft-red: #f05a5a;
+  --ft-purple: #9b7bf5;
+  --ft-gray: #9aa1ab;
+}
+
+/* ---------- images in the page ---------- */
+
+article img.ft-zoomable {
+  cursor: zoom-in;
+}
+article img.ft-zoomable:focus-visible {
+  outline: 2px solid var(--tertiary);
+  outline-offset: 4px;
+}
+
+.ft-try {
+  display: table;
+  margin: 0.6rem auto 0;
+  padding: 0.3rem 0.75rem;
+  font-family: var(--codeFont);
+  font-size: 0.75rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--secondary);
+  background: var(--light);
+  border: 1px solid color-mix(in srgb, var(--secondary) 45%, transparent);
+  border-radius: 0;
+  cursor: pointer;
+  transition: background-color 0.12s, color 0.12s;
+}
+.ft-try::before {
+  content: "▸ ";
+}
+.ft-try:hover,
+.ft-try:focus-visible {
+  color: var(--light);
+  background: var(--secondary);
+}
+
+/* ---------- viewer ---------- */
+
+html.ft-lock,
+html.ft-lock body {
+  overflow: hidden;
+}
+
+.ft-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  background: var(--light);
+  opacity: 0;
+  transition: opacity 0.15s ease-out;
+}
+.ft-overlay.ft-open {
+  opacity: 1;
+}
+
+.ft-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.6rem 0.9rem;
+  border-bottom: 1px solid var(--lightgray);
+  background: var(--light);
+  font-family: var(--codeFont);
+}
+.ft-caption {
+  flex: 1;
+  min-width: 0;
+  font-size: 0.8rem;
+  color: var(--gray);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ft-tabs,
+.ft-zoom {
+  display: flex;
+}
+.ft-zoom[hidden],
+.ft-stage[hidden],
+.ft-panel[hidden] {
+  display: none;
+}
+
+.ft-tab,
+.ft-icon {
+  font-family: var(--codeFont);
+  color: var(--darkgray);
+  background: transparent;
+  border: 1px solid var(--lightgray);
+  border-radius: 0;
+  cursor: pointer;
+  line-height: 1;
+}
+.ft-tab {
+  padding: 0.45rem 0.8rem;
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+.ft-tab + .ft-tab,
+.ft-icon + .ft-icon {
+  margin-left: -1px;
+}
+.ft-tab[aria-pressed="true"] {
+  color: var(--light);
+  background: var(--secondary);
+  border-color: var(--secondary);
+}
+.ft-icon {
+  min-width: 2.1rem;
+  height: 2.1rem;
+  padding: 0 0.5rem;
+  font-size: 1.05rem;
+}
+.ft-level {
+  min-width: 3.6rem;
+  font-size: 0.75rem;
+}
+.ft-close {
+  font-size: 1.35rem;
+}
+.ft-tab:hover,
+.ft-icon:hover {
+  border-color: var(--secondary);
+}
+.ft-tab:focus-visible,
+.ft-icon:focus-visible {
+  outline: 2px solid var(--tertiary);
+  outline-offset: 1px;
+}
+
+.ft-stage {
+  flex: 1;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  touch-action: none;
+  cursor: zoom-out;
+}
+.ft-stage img {
+  max-width: 94vw;
+  max-height: calc(100dvh - 6rem);
+  user-select: none;
+  cursor: grab;
+  transform-origin: center;
+  will-change: transform;
+}
+.ft-stage img.ft-vector {
+  width: min(94vw, 1100px, calc((100dvh - 6rem) * 2));
+  height: auto;
+}
+:root:not([saved-theme="dark"]) .ft-stage img.ft-vector {
+  filter: brightness(0.82) saturate(1.15);
+}
+.ft-stage.ft-zoomed {
+  cursor: default;
+}
+.ft-stage.ft-zoomed img:active {
+  cursor: grabbing;
+}
+
+.ft-panel {
+  flex: 1;
+  overflow: auto;
+  padding: 1.5rem 1rem 3rem;
+}
+
+@media (max-width: 600px) {
+  .ft-bar {
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+  .ft-caption {
+    flex-basis: 100%;
+    order: -1;
+    white-space: normal;
+  }
+  .ft-close {
+    margin-left: auto;
+  }
+  .ft-panel {
+    padding: 1rem 0.75rem 2.5rem;
+  }
+}
+
+/* ---------- widgets ---------- */
+
+.ft-w {
+  max-width: 880px;
+  margin: 0 auto;
+  color: var(--darkgray);
+  font-family: var(--bodyFont);
+}
+.ft-w h3 {
+  margin: 0 0 0.25rem;
+  font-family: var(--codeFont);
+  font-size: 0.85rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--secondary);
+}
+.ft-w svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+  touch-action: none;
+  user-select: none;
+}
+.ft-w svg text {
+  font-family: var(--codeFont);
+  fill: currentColor;
+}
+
+.ft-note {
+  margin: 0.4rem 0;
+  font-size: 0.85rem;
+  line-height: 1.5;
+  color: var(--gray);
+}
+.ft-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.9rem;
+  margin: 0.8rem 0;
+}
+.ft-label {
+  font-family: var(--codeFont);
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--gray);
+}
+.ft-seg {
+  display: inline-flex;
+}
+.ft-btn {
+  min-height: 2.2rem;
+  padding: 0.35rem 0.8rem;
+  font-family: var(--codeFont);
+  font-size: 0.85rem;
+  color: var(--darkgray);
+  background: var(--light);
+  border: 1px solid var(--lightgray);
+  border-radius: 0;
+  cursor: pointer;
+}
+.ft-seg .ft-btn + .ft-btn {
+  margin-left: -1px;
+}
+.ft-btn:hover {
+  border-color: var(--secondary);
+}
+.ft-btn[aria-pressed="true"] {
+  color: var(--light);
+  background: var(--secondary);
+  border-color: var(--secondary);
+}
+.ft-btn:focus-visible,
+.ft-in:focus-visible {
+  outline: 2px solid var(--tertiary);
+  outline-offset: 1px;
+}
+.ft-in {
+  min-height: 2.2rem;
+  padding: 0.3rem 0.6rem;
+  font-family: var(--codeFont);
+  font-size: 0.9rem;
+  color: var(--dark);
+  background: var(--light);
+  border: 1px solid var(--lightgray);
+  border-radius: 0;
+}
+.ft-in[aria-invalid="true"] {
+  border-color: var(--ft-red);
+}
+input[type="range"].ft-range {
+  accent-color: var(--secondary);
+  width: 9rem;
+}
+
+/* boxes with results, steps and formulas */
+.ft-out {
+  margin: 0.8rem 0;
+  padding: 0.75rem 0.9rem;
+  font-family: var(--codeFont);
+  font-size: 0.85rem;
+  line-height: 1.7;
+  background: color-mix(in srgb, var(--secondary) 5%, var(--light));
+  border: 1px solid var(--lightgray);
+  box-shadow: inset 4px 0 0 var(--secondary);
+  overflow-x: auto;
+}
+.ft-out b {
+  color: var(--secondary);
+  font-weight: 600;
+}
+.ft-big {
+  font-size: 1.15rem;
+}
+.ft-ok {
+  color: var(--ft-green);
+}
+.ft-bad {
+  color: var(--ft-red);
+}
+
+/* negated variable: a bar of its own over each letter */
+.ft-not {
+  display: inline-block;
+  border-top: 0.09em solid currentColor;
+  line-height: 1.05;
+  padding-top: 0.04em;
+  margin: 0 0.05em;
+}
+
+/* clickable bits */
+.ft-bits {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+}
+.ft-bit {
+  width: 1.9rem;
+  height: 2.3rem;
+  padding: 0;
+  font-family: var(--codeFont);
+  font-size: 0.95rem;
+  color: var(--darkgray);
+  background: var(--light);
+  border: 1px solid var(--lightgray);
+  border-bottom: 3px solid var(--c, var(--lightgray));
+  border-radius: 0;
+  cursor: pointer;
+}
+.ft-bit[aria-pressed="true"] {
+  color: var(--light);
+  background: var(--c, var(--secondary));
+  border-color: var(--c, var(--secondary));
+}
+.ft-bit:focus-visible {
+  outline: 2px solid var(--tertiary);
+  outline-offset: 1px;
+}
+.ft-gap {
+  width: 0.6rem;
+}
+
+@media (max-width: 600px) {
+  .ft-bit {
+    width: 1.55rem;
+    height: 2.2rem;
+    font-size: 0.85rem;
+  }
+}
+
+/* handles that can be dragged in the SVGs */
+.ft-handle {
+  cursor: grab;
+}
+.ft-handle:active {
+  cursor: grabbing;
+}

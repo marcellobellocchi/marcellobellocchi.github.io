@@ -106,15 +106,21 @@ a.internal {
 }
 
 // ---------- callouts ----------
-// Flat cards with a thick left edge, a mono uppercase title and an offset shadow
-// in the callout's own color. Only borders, background and the title change:
-// margins inside the callout are left to Quartz, so folding still works.
+// Flat opaque cards with a thick left edge, a mono uppercase title and a soft
+// shadow in the callout's own color, so they look lifted off the page. The
+// left edge is an inset shadow, not a border, so the corners stay square.
+// Only borders, background and the title change: margins inside the callout
+// are left to Quartz, so folding still works.
 
 .callout {
   border: 1px solid var(--border);
-  border-left: 5px solid var(--color);
-  border-radius: 2px;
-  box-shadow: 4px 4px 0 var(--border);
+  border-radius: 0;
+  padding-left: calc(1rem + 5px);
+  background-color: color-mix(in srgb, var(--color) 7%, var(--light));
+  box-shadow:
+    inset 5px 0 0 var(--color),
+    0 8px 18px -8px color-mix(in srgb, var(--color) 55%, transparent),
+    0 1px 3px color-mix(in srgb, var(--color) 20%, transparent);
 
   // Definizione
   &[data-callout="info"] {
@@ -155,18 +161,17 @@ a.internal {
   &[data-callout="success"] {
     --color: #2f9e57;
     --border: #2f9e5740;
-    --bg: transparent;
     border-style: dashed;
-    border-left-style: solid;
-    box-shadow: none;
+    background-color: var(--light);
+    box-shadow: inset 5px 0 0 var(--color);
   }
 
   // Dimostrazioni: quieter, they are only for the oral exam
   &[data-callout="abstract"] {
     --color: var(--gray);
     --border: color-mix(in srgb, var(--gray) 30%, transparent);
-    --bg: transparent;
-    box-shadow: none;
+    background-color: var(--light);
+    box-shadow: inset 5px 0 0 var(--color);
   }
 }
 
@@ -179,49 +184,126 @@ a.internal {
 }
 
 // ---------- tables ----------
+// Opaque cards like the callouts, aligned with the text, with a mono header
+// on a tinted band, thin row lines and digits in columns (tabular figures)
 
-.table-container > table {
-  border-collapse: collapse;
-  border: 1px solid var(--lightgray);
+.table-container {
+  margin: 1.25rem 0;
+  padding: 2px 6px 16px 2px; // room for the shadow, which overflow would clip
+
+  & > table {
+    margin: 0;
+    padding: 0;
+    border-collapse: collapse;
+    border: 1px solid var(--lightgray);
+    background-color: var(--light);
+    font-variant-numeric: tabular-nums;
+
+    // Quartz gives every row a 2rem line height: cells that wrap got too tall
+    & > * {
+      line-height: 1.5;
+    }
+
+    box-shadow:
+      0 8px 18px -8px color-mix(in srgb, var(--secondary) 35%, transparent),
+      0 1px 3px color-mix(in srgb, var(--secondary) 12%, transparent);
+  }
 }
 
 th {
   font-family: var(--mono);
-  font-size: 0.85rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
   color: var(--secondary);
-  background-color: var(--highlight);
+  background-color: color-mix(in srgb, var(--secondary) 9%, var(--light));
   border-bottom: 2px solid var(--secondary);
+  padding: 0.55rem 0.9rem;
 }
 
-tbody tr:nth-child(even) {
-  background-color: color-mix(in srgb, var(--highlight) 50%, transparent);
+td {
+  padding: 0.4rem 0.9rem;
+}
+
+tbody tr {
+  border-bottom: 1px solid var(--lightgray);
+  transition: background-color 0.12s;
+
+  &:nth-child(even) {
+    background-color: color-mix(in srgb, var(--secondary) 3%, var(--light));
+  }
+
+  &:hover {
+    background-color: color-mix(in srgb, var(--secondary) 8%, var(--light));
+  }
+}
+
+// Inside a callout the table belongs to the callout: no shadow and no card
+// of its own (two soft shadows on top of each other looked muddy), its lines and
+// header take the callout's color instead of the site's blue
+.callout .table-container {
+  padding: 0;
+
+  & > table {
+    box-shadow: none;
+    border-color: var(--border);
+    background-color: color-mix(in srgb, var(--color) 3%, var(--light));
+  }
+
+  th {
+    color: var(--color);
+    background-color: color-mix(in srgb, var(--color) 12%, var(--light));
+    border-bottom-color: var(--color);
+  }
+
+  tbody tr {
+    border-bottom-color: var(--border);
+
+    &:nth-child(even) {
+      background-color: color-mix(in srgb, var(--color) 6%, var(--light));
+    }
+
+    &:hover {
+      background-color: color-mix(in srgb, var(--color) 12%, var(--light));
+    }
+  }
 }
 
 // ---------- images and captions ----------
-// The diagrams are transparent SVGs: they sit on a card of finer graph paper, and
-// the italic line right after them becomes a "fig." caption
+// The diagrams are transparent SVGs and stay that way, straight on the page:
+// centered, with the italic line right after them as a centered "fig." caption.
+// Their gray lines and labels are a mid-tone meant for both themes; on the
+// white page they are darkened a little so they read as well as on the dark one.
 
-article img {
-  border-radius: 2px;
-  padding: 0.75rem;
-  border: 1px solid var(--lightgray);
-  background-color: var(--light);
-  background-image:
-    linear-gradient(var(--grid-line) 1px, transparent 1px),
-    linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
-  background-size: 14px 14px;
-  box-sizing: border-box;
+article .el-p:has(> p > .image-embed) > p,
+article p:has(> img) {
+  text-align: center;
+  margin: 1.75rem 0 0;
+}
+
+article .image-embed img,
+article p > img {
+  margin: 0 auto;
+  border-radius: 0;
+}
+
+:root:not([saved-theme="dark"]) article img[src$=".svg"] {
+  filter: brightness(0.82) saturate(1.15);
 }
 
 // Quartz wraps every block in a div.el-*: the caption is the paragraph right
 // after the one holding the image
 article .el-p:has(img) + .el-p > p > em:only-child {
   display: block;
+  max-width: 34rem;
+  margin: 0.25rem auto 1.75rem;
+  text-align: center;
   font-family: var(--mono);
   font-style: normal;
-  font-size: 0.8rem;
+  font-size: 0.78rem;
+  line-height: 1.5;
   color: var(--gray);
-  margin-top: -0.5rem;
 
   &::before {
     content: "fig. ";
