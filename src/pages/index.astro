@@ -36,8 +36,14 @@ import portrait from "../assets/lab/portrait.png";
         Bellocchi
       </h1>
 
-      <p class="absolute right-[clamp(16px,4vw,56px)] bottom-[clamp(16px,5vh,56px)] z-10 m-0 bg-(--page-bg,#fff) px-2 py-1 text-xs opacity-70 max-md:hidden">
-        muovi per mettere a fuoco · trascina per sparpagliare · scorri
+      <p class="absolute right-[clamp(16px,4vw,56px)] bottom-[clamp(16px,5vh,56px)] z-10 m-0 bg-(--page-bg,#fff) px-2 py-1 text-xs">
+        <!-- The hint needs a pointer, so phones only get the link -->
+        <span class="opacity-70 max-md:hidden">
+          muovi per mettere a fuoco · trascina per sparpagliare · scorri ·&nbsp;
+        </span>
+        <a class="underline underline-offset-4" href="/notes/">
+          note
+        </a>
       </p>
     </section>
   </div>
