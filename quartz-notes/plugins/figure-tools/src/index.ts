@@ -4,14 +4,15 @@
 //   interactive version, in a second tab of the same viewer.
 // - widgets/ (copied to static/plugins/figure-tools/, downloaded only when an
 //   interactive version is opened): one module per diagram.
-// Plain JavaScript with no dependencies, so there is no build step. The folder
-// is not called dist/ because the site repository ignores every dist/.
+// Written in TypeScript and compiled by tsc into dist/, with the same layout:
+// Quartz runs `npm run build` when it installs the plugin, because dist/ is
+// not in the repository. This file runs from dist/, the CSS stays at the root.
 import { readFileSync } from "node:fs"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 
 const here = path.dirname(fileURLToPath(import.meta.url))
-const read = (file) => readFileSync(path.join(here, file), "utf8")
+const read = (file: string) => readFileSync(path.join(here, file), "utf8")
 
 export default function FigureTools() {
   return {
@@ -22,7 +23,7 @@ export default function FigureTools() {
     },
     externalResources() {
       return {
-        css: [{ content: read("figure-tools.css"), inline: true }],
+        css: [{ content: read("../figure-tools.css"), inline: true }],
         js: [
           {
             script: read("lightbox.js"),

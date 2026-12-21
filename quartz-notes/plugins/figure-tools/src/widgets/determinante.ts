@@ -1,10 +1,10 @@
 // The determinant as a signed area: drag the images of e1 and e2, which are
 // the columns of T.
-import { h, num, plane } from "./_ui.js"
+import { h, num, plane, type Point } from "./_ui.js"
 
-export default function mount(root) {
-  let a = [2, 1] // T e1, first column
-  let b = [1, 2] // T e2, second column
+export default function mount(root: HTMLElement) {
+  let a: Point = [2, 1] // T e1, first column
+  let b: Point = [1, 2] // T e2, second column
 
   root.append(
     h("h3", { text: "Determinante come area" }),
@@ -31,7 +31,7 @@ export default function mount(root) {
 
     const m = `T = ( ${num(a[0])}  ${num(b[0])} ; ${num(a[1])}  ${num(b[1])} )`
     const calc = `det T = ${num(a[0])} · ${num(b[1])} − ${num(b[0])} · ${num(a[1])} = <b>${num(det)}</b>`
-    let what
+    let what: string
     if (Math.abs(det) < 1e-9) what = `<span class="ft-bad">area 0: le colonne sono dipendenti, il piano viene schiacciato su una retta (o su un punto) e T non è invertibile</span>`
     else if (det > 0) what = `<span class="ft-ok">area ${num(det)}, orientamento conservato: da T e₁ a T e₂ si gira in senso antiorario, come da e₁ a e₂</span>`
     else what = `<span class="ft-bad">area ${num(-det)}, orientamento invertito: da T e₁ a T e₂ si gira in senso orario</span>`

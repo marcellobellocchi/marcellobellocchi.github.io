@@ -4,8 +4,25 @@
 // from static/plugins/figure-tools/<name>.js. A widget module exports
 // default function mount(element) and may return a cleanup function.
 
+// A script, not a module: Quartz inlines it in the page and does not accept
+// import or export. So these declarations extend the global types directly.
+
+// set by Quartz on every page
+interface Window {
+  quartzStaticUrl?: string
+  addCleanup?: (fn: () => void) => void
+}
+interface DocumentEventMap {
+  nav: CustomEvent
+  render: CustomEvent
+  prenav: CustomEvent
+}
+
+type Tab = "fig" | "try"
+type WidgetModule = { default: (root: HTMLElement) => (() => void) | void }
+
 // key: the image file name lowercased with everything but letters and digits removed
-const WIDGETS = {
+const WIDGETS: Record<string, string> = {
   computerarchitecturecampiieee754: "ieee754",
   computerarchitectureruotadelcomplementoadue: "complemento-a-due",
   computerarchitecturemappadikarnaugh: "karnaugh",
@@ -22,27 +39,31 @@ const WIDGETS = {
 const MIN_SCALE = 1
 const MAX_SCALE = 8
 
-function widgetFor(img) {
+function widgetFor(img: HTMLImageElement): string | null {
   const src = decodeURIComponent(img.getAttribute("src") ?? "")
-  const file = src.split("/").pop().replace(/\.[a-z0-9]+$/i, "")
+  const file = src.split("/").pop()!.replace(/\.[a-z0-9]+$/i, "")
   return WIDGETS[file.toLowerCase().replace(/[^a-z0-9]/g, "")] ?? null
 }
 
 // the caption is the italic line in the paragraph right after the image
-function captionNode(img) {
+function captionNode(img: HTMLImageElement): HTMLElement | null {
   const block = img.closest(".el-p") ?? img.closest("p")
-  return block?.nextElementSibling?.querySelector(":scope > p > em:only-child, :scope > em:only-child") ?? null
+  return block?.nextElementSibling?.querySelector<HTMLElement>(":scope > p > em:only-child, :scope > em:only-child") ?? null
 }
 
 // plain text for labels: the file name without extension (the caption may hold formulas)
-function captionFor(img) {
+function captionFor(img: HTMLImageElement): string {
   return (img.getAttribute("alt") ?? "").replace(/\.[a-z]+$/i, "")
 }
 
-function el(tag, attrs = {}, children = []) {
+function el<K extends keyof HTMLElementTagNameMap>(
+  tag: K,
+  attrs: Record<string, string | boolean | null | undefined> = {},
+  children: (Node | string)[] = [],
+): HTMLElementTagNameMap[K] {
   const node = document.createElement(tag)
   for (const [k, v] of Object.entries(attrs)) {
-    if (k === "text") node.textContent = v
+    if (k === "text") node.textContent = String(v)
     else if (v !== false && v != null) node.setAttribute(k, v === true ? "" : v)
   }
   for (const child of children) node.append(child)
@@ -50,7 +71,7 @@ function el(tag, attrs = {}, children = []) {
 }
 
 // the caption as written under the image, formulas included
-function captionBox(img, fallback) {
+function captionBox(img: HTMLImageElement, fallback: string): HTMLDivElement {
   const box = el("div", { class: "ft-caption" })
   const em = captionNode(img)
   if (em) box.append(...[...em.childNodes].map((n) => n.cloneNode(true)))
@@ -58,7 +79,7 @@ function captionBox(img, fallback) {
   return box
 }
 
-function open(img, startTab) {
+function open(img: HTMLImageElement, startTab: Tab) {
   const widget = widgetFor(img)
   const caption = captionFor(img)
   const opener = document.activeElement
@@ -93,7 +114,7 @@ function open(img, startTab) {
   let tx = 0
   let ty = 0
 
-  function apply(animate) {
+  function apply(animate: boolean) {
     picture.style.transition = animate ? "transform 0.18s ease-out" : "none"
     picture.style.transform = `translate(${tx}px, ${ty}px) scale(${scale})`
     zoomReset.textContent = `${Math.round(scale * 100)}%`
@@ -101,7 +122,7 @@ function open(img, startTab) {
   }
 
   // keep the point (px, py) of the stage where it is while the scale changes
-  function zoomAt(next, px, py, animate) {
+  function zoomAt(next: number, px: number, py: number, animate: boolean) {
     next = Math.min(MAX_SCALE, Math.max(MIN_SCALE, next))
     const r = stage.getBoundingClientRect()
     const cx = px - r.left - r.width / 2
@@ -125,7 +146,7 @@ function open(img, startTab) {
     ty = Math.min(my, Math.max(-my, ty))
   }
 
-  function center() {
+  function center(): [number, number] {
     const r = stage.getBoundingClientRect()
     return [r.left + r.width / 2, r.top + r.height / 2]
   }
@@ -136,7 +157,7 @@ function open(img, startTab) {
 
   stage.addEventListener(
     "wheel",
-    (e) => {
+    (e: WheelEvent) => {
       e.preventDefault()
       const dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY
       zoomAt(scale * Math.exp(-dy * 0.0018), e.clientX, e.clientY, false)
@@ -149,9 +170,9 @@ function open(img, startTab) {
   })
 
   // pointers: one drags, two pinch; a tap on the empty stage closes
-  const pointers = new Map()
+  const pointers = new Map<number, { x: number; y: number }>()
   let moved = false
-  let pinch = null
+  let pinch: { d: number; scale: number } | null = null
   let lastTap = 0
   let tapTimer = 0
 
@@ -183,7 +204,7 @@ function open(img, startTab) {
     }
   })
 
-  function release(e) {
+  function release(e: PointerEvent) {
     if (!pointers.has(e.pointerId)) return
     pointers.delete(e.pointerId)
     if (pointers.size < 2) pinch = null
@@ -202,7 +223,7 @@ function open(img, startTab) {
     // a tap on the empty background closes; on touch, wait to see whether
     // it is the first half of a double tap
     if (e.target === stage && scale === 1) {
-      if (e.pointerType === "touch") tapTimer = setTimeout(shut, 300)
+      if (e.pointerType === "touch") tapTimer = window.setTimeout(shut, 300)
       else shut()
     }
   }
@@ -210,10 +231,10 @@ function open(img, startTab) {
   stage.addEventListener("pointercancel", release)
 
   // ---- tabs ----
-  let unmount = null
+  let unmount: (() => void) | null = null
   let loaded = false
 
-  async function show(tab) {
+  async function show(tab: Tab) {
     const onTry = tab === "try"
     tabFig.setAttribute("aria-pressed", String(!onTry))
     tabTry?.setAttribute("aria-pressed", String(onTry))
@@ -225,7 +246,7 @@ function open(img, startTab) {
     panel.replaceChildren(el("p", { class: "ft-note", text: "Caricamento…" }))
     try {
       const base = window.quartzStaticUrl ?? new URL("static/", document.baseURI).href
-      const mod = await import(new URL(`plugins/figure-tools/${widget}.js`, base).href)
+      const mod: WidgetModule = await import(new URL(`plugins/figure-tools/${widget}.js`, base).href)
       const root = el("div", { class: "ft-w" })
       panel.replaceChildren(root)
       unmount = mod.default(root) ?? null
@@ -239,19 +260,19 @@ function open(img, startTab) {
   tabTry?.addEventListener("click", () => show("try"))
 
   // ---- closing ----
-  function onKey(e) {
+  function onKey(e: KeyboardEvent) {
     if (e.key === "Escape") {
       e.preventDefault()
       shut()
-    } else if (!stage.hidden && !e.target.closest?.("input, textarea, select")) {
+    } else if (!stage.hidden && !(e.target as Element | null)?.closest?.("input, textarea, select")) {
       if (e.key === "+" || e.key === "=") zoomAt(scale * 1.5, ...center(), true)
       else if (e.key === "-") zoomAt(scale / 1.5, ...center(), true)
       else if (e.key === "0") zoomAt(1, ...center(), true)
     }
     // keep the focus inside the dialog
     if (e.key === "Tab") {
-      const items = [...overlay.querySelectorAll("button, input, select, [tabindex]")].filter(
-        (n) => !n.closest("[hidden]") && !n.disabled,
+      const items = [...overlay.querySelectorAll<HTMLElement>("button, input, select, [tabindex]")].filter(
+        (n) => !n.closest("[hidden]") && !(n as HTMLButtonElement).disabled,
       )
       const first = items[0]
       const last = items[items.length - 1]
@@ -280,7 +301,9 @@ function open(img, startTab) {
     document.removeEventListener("prenav", shut)
     try {
       unmount?.()
-    } catch {}
+    } catch {
+      // a widget that fails to clean up must not keep the viewer open
+    }
     window.removeEventListener("resize", onResize)
     clearTimeout(tapTimer)
     document.documentElement.classList.remove("ft-lock")
@@ -295,7 +318,7 @@ function open(img, startTab) {
 }
 
 function setup() {
-  const images = document.querySelectorAll("article img")
+  const images = document.querySelectorAll<HTMLImageElement>("article img")
   for (const img of images) {
     if (img.dataset.ftReady || img.closest(".popover, a, .ft-overlay")) continue
     img.dataset.ftReady = "1"
@@ -306,7 +329,7 @@ function setup() {
     img.setAttribute("aria-label", `Apri a schermo intero: ${captionFor(img)}`)
 
     const onClick = () => open(img, "fig")
-    const onKey = (e) => {
+    const onKey = (e: KeyboardEvent) => {
       if (e.key === "Enter" || e.key === " ") {
         e.preventDefault()
         open(img, "fig")

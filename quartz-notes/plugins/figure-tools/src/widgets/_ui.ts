@@ -3,40 +3,54 @@
 
 const SVGNS = "http://www.w3.org/2000/svg"
 
-export function h(tag, attrs = {}, children = []) {
+export type Point = [number, number]
+
+// Attribute values: "text" and "html" set the content, "style" takes an
+// object, on<event> adds a listener; false and null leave the attribute out.
+// The handlers are typed per element at the call site, so they are loose here.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Handler = (e: any) => void
+export type Attrs = { [k: `on${string}`]: Handler } & { [k: string]: unknown }
+export type Child = Node | string | number | null | undefined | false
+
+function appendAll(node: Element, children: Child | Child[]) {
+  for (const c of ([] as Child[]).concat(children)) if (c != null && c !== false) node.append(typeof c === "number" ? String(c) : c)
+}
+
+export function h<K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Attrs = {}, children: Child | Child[] = []): HTMLElementTagNameMap[K] {
   const node = document.createElement(tag)
   setAttrs(node, attrs)
-  for (const c of [].concat(children)) if (c != null && c !== false) node.append(c)
+  appendAll(node, children)
   return node
 }
 
-export function s(tag, attrs = {}, children = []) {
+export function s<K extends keyof SVGElementTagNameMap>(tag: K, attrs: Attrs = {}, children: Child | Child[] = []): SVGElementTagNameMap[K] {
   const node = document.createElementNS(SVGNS, tag)
   setAttrs(node, attrs)
-  for (const c of [].concat(children)) if (c != null && c !== false) node.append(c)
+  appendAll(node, children)
   return node
 }
 
-function setAttrs(node, attrs) {
+function setAttrs(node: HTMLElement | SVGElement, attrs: Attrs) {
   for (const [k, v] of Object.entries(attrs)) {
     if (v == null || v === false) continue
-    if (k === "text") node.textContent = v
-    else if (k === "html") node.innerHTML = v
+    if (k === "text") node.textContent = String(v)
+    else if (k === "html") node.innerHTML = String(v)
     else if (k === "style" && typeof v === "object") Object.assign(node.style, v)
-    else if (k.startsWith("on")) node.addEventListener(k.slice(2), v)
-    else node.setAttribute(k, v === true ? "" : v)
+    else if (k.startsWith("on")) node.addEventListener(k.slice(2), v as EventListener)
+    else node.setAttribute(k, v === true ? "" : String(v))
   }
 }
 
 // a row of buttons where exactly one is pressed
-export function seg(options, value, onChange, label) {
-  const buttons = options.map(([v, text]) =>
+export function seg<T>(options: [T, string][], value: T, onChange: (v: T) => void, label?: string): HTMLSpanElement {
+  const buttons: HTMLButtonElement[] = options.map(([v, text]) =>
     h("button", {
       class: "ft-btn",
       type: "button",
       "aria-pressed": String(v === value),
       text,
-      onclick: (e) => {
+      onclick: (e: MouseEvent) => {
         for (const b of buttons) b.setAttribute("aria-pressed", String(b === e.currentTarget))
         onChange(v)
       },
@@ -47,7 +61,9 @@ export function seg(options, value, onChange, label) {
 }
 
 // a button that toggles between 0 and 1
-export function toggle(text, value, onChange) {
+export type Toggle = HTMLButtonElement & { set(v: number): void }
+
+export function toggle(text: string, value: number, onChange: (v: number) => void): Toggle {
   const b = h("button", {
     class: "ft-btn",
     type: "button",
@@ -58,7 +74,7 @@ export function toggle(text, value, onChange) {
       b.textContent = `${text} = ${value}`
       onChange(value)
     },
-  })
+  }) as Toggle
   b.textContent = `${text} = ${value}`
   b.set = (v) => {
     value = v
@@ -70,19 +86,19 @@ export function toggle(text, value, onChange) {
 
 // complement written with an overline, as in the notes; one bar per letter,
 // so that A̅B̅ does not read as the complement of AB
-export function lit(name, negated) {
+export function lit(name: string, negated: boolean): string {
   return negated ? `<span class="ft-not">${name}</span>` : name
 }
 
 // numbers in Italian style, without useless decimals
-export function num(x, digits = 2) {
+export function num(x: number, digits = 2): string {
   if (Math.abs(x) < 1e-9) x = 0
   const r = Number(x.toFixed(digits))
   return String(r).replace(".", ",").replace("-", "−")
 }
 
 // with decimal commas the coordinates are separated by a semicolon
-export function vec(v, digits = 2) {
+export function vec(v: readonly number[], digits = 2): string {
   const [x, y] = [num(v[0], digits), num(v[1], digits)]
   return x.includes(",") || y.includes(",") ? `(${x}; ${y})` : `(${x}, ${y})`
 }
@@ -91,11 +107,11 @@ export function vec(v, digits = 2) {
 
 // A square plane from -range to range. draw() is called again after every
 // drag; handles are points the reader can move with mouse or finger.
-export function plane(root, { range = 5, step = 0.5, size = 440 } = {}) {
+export function plane(root: HTMLElement, { range = 5, step = 0.5, size = 440 } = {}) {
   const pad = 14
   const scale = (size - 2 * pad) / (2 * range)
-  const X = (x) => pad + (x + range) * scale
-  const Y = (y) => pad + (range - y) * scale
+  const X = (x: number) => pad + (x + range) * scale
+  const Y = (y: number) => pad + (range - y) * scale
 
   const svg = s("svg", { viewBox: `0 0 ${size} ${size}`, role: "img", style: { maxWidth: `${size}px`, margin: "0 auto", overflow: "hidden" } })
   const defs = s("defs")
@@ -118,9 +134,10 @@ export function plane(root, { range = 5, step = 0.5, size = 440 } = {}) {
   svg.append(layer, handles)
   root.append(svg)
 
-  const markers = new Map()
-  function marker(color) {
-    if (markers.has(color)) return markers.get(color)
+  const markers = new Map<string, string>()
+  function marker(color: string): string {
+    const known = markers.get(color)
+    if (known) return known
     const id = `ft-arrow-${Math.random().toString(36).slice(2, 8)}`
     defs.append(
       s("marker", { id, viewBox: "0 0 10 10", refX: 8.5, refY: 5, markerWidth: 7, markerHeight: 7, orient: "auto-start-reverse" }, [
@@ -138,7 +155,7 @@ export function plane(root, { range = 5, step = 0.5, size = 440 } = {}) {
     clear() {
       layer.replaceChildren()
     },
-    arrow(from, to, color, { label, dashed, width = 2.5, labelOffset = [17, -14] } = {}) {
+    arrow(from: readonly number[], to: readonly number[], color: string, { label, dashed, width = 2.5, labelOffset = [17, -14] }: { label?: string; dashed?: boolean; width?: number; labelOffset?: Point } = {}) {
       if (Math.hypot(to[0] - from[0], to[1] - from[1]) < 1e-9) {
         layer.append(s("circle", { cx: X(to[0]), cy: Y(to[1]), r: 3.5, style: { fill: color } }))
       } else {
@@ -155,7 +172,7 @@ export function plane(root, { range = 5, step = 0.5, size = 440 } = {}) {
       }
       if (label) api.label(to, label, color, labelOffset)
     },
-    line(a, b, color, { dashed = true, width = 1.5 } = {}) {
+    line(a: readonly number[], b: readonly number[], color: string, { dashed = true, width = 1.5 } = {}) {
       layer.append(
         s("line", {
           x1: X(a[0]),
@@ -167,13 +184,13 @@ export function plane(root, { range = 5, step = 0.5, size = 440 } = {}) {
       )
     },
     // the whole line through the origin with direction d
-    through(d, color) {
+    through(d: readonly number[], color: string) {
       const n = Math.hypot(d[0], d[1])
       if (n < 1e-9) return
       const k = (range * 1.5) / n
       api.line([-d[0] * k, -d[1] * k], [d[0] * k, d[1] * k], color, { dashed: true, width: 1.25 })
     },
-    polygon(points, color, opacity = 0.18) {
+    polygon(points: (readonly number[])[], color: string, opacity = 0.18) {
       layer.append(
         s("polygon", {
           points: points.map((p) => `${X(p[0])},${Y(p[1])}`).join(" "),
@@ -181,7 +198,7 @@ export function plane(root, { range = 5, step = 0.5, size = 440 } = {}) {
         }),
       )
     },
-    label(p, text, color, [dx, dy] = [17, -14]) {
+    label(p: readonly number[], text: string, color: string, [dx, dy]: Point = [17, -14]) {
       const x = Math.min(Math.max(X(p[0]) + dx, 10), size - 10)
       const y = Math.min(Math.max(Y(p[1]) + dy, 12), size - 6)
       layer.append(
@@ -196,25 +213,25 @@ export function plane(root, { range = 5, step = 0.5, size = 440 } = {}) {
         }),
       )
     },
-    raw(node) {
+    raw(node: Node) {
       layer.append(node)
     },
     // a draggable point; get() reads it, set(p) stores the new position
-    handle(get, set, color, onChange, name) {
+    handle(get: () => Point, set: (p: Point) => void, color: string, onChange: () => void, name?: string) {
       const ring = s("circle", { r: 14, class: "ft-handle", tabindex: 0, role: "slider", "aria-label": name ?? "", style: { fill: color, fillOpacity: 0.18, stroke: color, strokeWidth: 1.5 } })
       handles.append(ring)
       const place = () => {
         const p = get()
-        ring.setAttribute("cx", X(p[0]))
-        ring.setAttribute("cy", Y(p[1]))
+        ring.setAttribute("cx", String(X(p[0])))
+        ring.setAttribute("cy", String(Y(p[1])))
         ring.setAttribute("aria-valuetext", vec(p))
       }
-      const toPlane = (e) => {
+      const toPlane = (e: PointerEvent): Point => {
         const pt = svg.createSVGPoint()
         pt.x = e.clientX
         pt.y = e.clientY
-        const q = pt.matrixTransform(svg.getScreenCTM().inverse())
-        const snap = (v) => Math.min(range, Math.max(-range, Math.round(v / step) * step))
+        const q = pt.matrixTransform(svg.getScreenCTM()!.inverse())
+        const snap = (v: number) => Math.min(range, Math.max(-range, Math.round(v / step) * step))
         return [snap((q.x - pad) / scale - range), snap(range - (q.y - pad) / scale)]
       }
       ring.addEventListener("pointerdown", (e) => {
@@ -231,7 +248,8 @@ export function plane(root, { range = 5, step = 0.5, size = 440 } = {}) {
         onChange()
       })
       ring.addEventListener("keydown", (e) => {
-        const d = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, step], ArrowDown: [0, -step] }[e.key]
+        const moves: Record<string, Point> = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, step], ArrowDown: [0, -step] }
+        const d = moves[e.key]
         if (!d) return
         e.preventDefault()
         const p = get()

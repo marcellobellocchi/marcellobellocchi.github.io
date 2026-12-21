@@ -2,13 +2,17 @@
 // a hex pattern, or click the bits; every field is explained.
 import { h, seg } from "./_ui.js"
 
-const FORMATS = {
+type Width = 32 | 16
+type Format = { e: number; f: number; bias: number; name: string }
+type Field = "s" | "e" | "f"
+
+const FORMATS: Record<Width, Format> = {
   32: { e: 8, f: 23, bias: 127, name: "single" },
   16: { e: 5, f: 10, bias: 15, name: "half" },
 }
 
 // bits (as a BigInt-free array of 0/1, MSB first) <-> value
-function decode(bits, fmt) {
+function decode(bits: number[], fmt: Format) {
   const { e: ne, f: nf, bias } = fmt
   const s = bits[0]
   const E = parseInt(bits.slice(1, 1 + ne).join(""), 2)
@@ -30,10 +34,10 @@ function decode(bits, fmt) {
 }
 
 // round to nearest, ties to even, as the hardware does
-function encode(x, fmt) {
+function encode(x: number, fmt: Format): number[] {
   const { e: ne, f: nf, bias } = fmt
   const total = 1 + ne + nf
-  const toBits = (s, E, F) => [s, ...E.toString(2).padStart(ne, "0"), ...F.toString(2).padStart(nf, "0")].map(Number)
+  const toBits = (s: number, E: number, F: number) => [s, ...E.toString(2).padStart(ne, "0"), ...F.toString(2).padStart(nf, "0")].map(Number)
   const s = x < 0 || Object.is(x, -0) ? 1 : 0
   const maxE = (1 << ne) - 1
   if (Number.isNaN(x)) return toBits(0, maxE, 1 << (nf - 1))
@@ -45,7 +49,7 @@ function encode(x, fmt) {
     dv.setFloat32(0, x)
     return dv.getUint32(0).toString(2).padStart(32, "0").split("").map(Number)
   }
-  const rne = (v) => {
+  const rne = (v: number) => {
     const r = Math.floor(v)
     const d = v - r
     return d > 0.5 || (d === 0.5 && r % 2 === 1) ? r + 1 : r
@@ -68,12 +72,12 @@ function encode(x, fmt) {
   return toBits(s, e + bias, F)
 }
 
-const COLORS = { s: "var(--ft-red)", e: "var(--ft-green)", f: "var(--ft-blue)" }
+const COLORS: Record<Field, string> = { s: "var(--ft-red)", e: "var(--ft-green)", f: "var(--ft-blue)" }
 
-export default function mount(root) {
-  let width = 32
+export default function mount(root: HTMLElement) {
+  let width: Width = 32
   let bits = encode(-58.25, FORMATS[32])
-  let typed = "-58,25" // what the reader typed, to show the rounding error
+  let typed: string | null = "-58,25" // what the reader typed, to show the rounding error
 
   const decIn = h("input", { class: "ft-in", inputmode: "decimal", "aria-label": "Numero decimale", style: { width: "11rem" } })
   const hexIn = h("input", { class: "ft-in", "aria-label": "Esadecimale", style: { width: "9rem" } })
@@ -84,10 +88,10 @@ export default function mount(root) {
     h("h3", { text: "IEEE 754" }),
     h("p", { class: "ft-note", text: "Scrivi un numero decimale (anche 2,5 o -0.1) o un esadecimale, oppure clicca i bit. Rosso il segno, verde l'esponente, blu la frazione. All'esame il formato è spesso half precision, a 16 bit." }),
     h("div", { class: "ft-row" }, [
-      seg([[32, "32 bit (single)"], [16, "16 bit (half)"]], width, (w) => {
+      seg<Width>([[32, "32 bit (single)"], [16, "16 bit (half)"]], width, (w) => {
         width = w
-        const v = typed !== null ? parseDec(typed) : decode(bits, FORMATS[32 === w ? 16 : 32]).value
-        bits = encode(Number.isFinite(v) || Number.isNaN(v) || Math.abs(v) === Infinity ? v : 0, FORMATS[w])
+        const v = (typed !== null ? parseDec(typed) : decode(bits, FORMATS[32 === w ? 16 : 32]).value) ?? 0
+        bits = encode(v, FORMATS[w])
         render()
       }, "Formato"),
     ]),
@@ -96,7 +100,7 @@ export default function mount(root) {
     out,
   )
 
-  function parseDec(text) {
+  function parseDec(text: string): number | undefined {
     const t = text.trim().toLowerCase().replace(/\s/g, "").replace("−", "-").replace(",", ".")
     if (/^[+-]?(inf|infinity|∞)$/.test(t)) return t.startsWith("-") ? -Infinity : Infinity
     if (t === "nan") return NaN
@@ -122,9 +126,9 @@ export default function mount(root) {
     render("hex")
   })
 
-  function render(from) {
+  function render(from?: "dec" | "hex") {
     const fmt = FORMATS[width]
-    const { e: ne, f: nf, bias } = fmt
+    const { e: ne, bias } = fmt
     const d = decode(bits, fmt)
     const hex = "0x" + parseInt(bits.join(""), 2).toString(16).toUpperCase().padStart(width / 4, "0")
 
@@ -140,7 +144,7 @@ export default function mount(root) {
     // bits
     bitRow.replaceChildren()
     bits.forEach((b, i) => {
-      const field = i === 0 ? "s" : i <= ne ? "e" : "f"
+      const field: Field = i === 0 ? "s" : i <= ne ? "e" : "f"
       if (i === 1 || i === 1 + ne) bitRow.append(h("span", { class: "ft-gap" }))
       bitRow.append(
         h("button", {
@@ -154,7 +158,7 @@ export default function mount(root) {
             bits[i] ^= 1
             typed = null
             render()
-            bitRow.querySelectorAll(".ft-bit")[i].focus()
+            bitRow.querySelectorAll<HTMLButtonElement>(".ft-bit")[i].focus()
           },
         }),
       )
@@ -165,7 +169,7 @@ export default function mount(root) {
     const eBits = bits.slice(1, 1 + ne).join("")
     const fBits = bits.slice(1 + ne).join("")
     const fShort = fBits.replace(/0+$/, "")
-    const color = (c, t) => `<span style="color:${COLORS[c]}">${t}</span>`
+    const color = (c: Field, t: string) => `<span style="color:${COLORS[c]}">${t}</span>`
     const lines = [
       `${color("s", sBits)} ${color("e", eBits)} ${color("f", fBits)} = <b>${hex}</b>`,
       `${color("s", "S")} = ${d.s}: segno ${d.s ? "negativo" : "positivo"}`,
@@ -194,7 +198,7 @@ export default function mount(root) {
     // what got lost when the typed number was stored
     if (typed !== null) {
       const want = parseDec(typed)
-      if (Number.isFinite(want)) {
+      if (want !== undefined && Number.isFinite(want)) {
         if (want !== d.value) {
           const kind = Math.abs(d.value) === Infinity ? "overflow: troppo grande, diventa ∞" : d.value === 0 && want !== 0 ? "underflow: troppo piccolo, diventa 0" : `non è rappresentabile esattamente: arrotondato al più vicino, errore ${fmtValue(Math.abs(d.value - want))}`
           lines.push(`<span class="ft-bad">${fmtValue(want)} ${kind}</span>`)
@@ -205,7 +209,7 @@ export default function mount(root) {
   }
 
   // 1,F × 2^exp written as a plain binary number, when it is short enough
-  function plain(fShort, exp, s) {
+  function plain(fShort: string, exp: number, s: number) {
     if (exp < -8 || exp > 24) return ""
     let digits = "1" + fShort
     let point = 1 + exp
@@ -219,10 +223,10 @@ export default function mount(root) {
     return ` = ${s ? "−" : ""}${int}${frac ? "," + frac : ""}₂`
   }
 
-  function fmtValue(v) {
+  function fmtValue(v: number) {
     if (Number.isNaN(v)) return "NaN"
     if (Math.abs(v) === Infinity) return v < 0 ? "−∞" : "+∞"
-    let t = Math.abs(v) >= 1e-6 && Math.abs(v) < 1e15 ? String(v) : v.toExponential()
+    const t = Math.abs(v) >= 1e-6 && Math.abs(v) < 1e15 ? String(v) : v.toExponential()
     return t.replace("-", "−").replace(".", ",")
   }
 

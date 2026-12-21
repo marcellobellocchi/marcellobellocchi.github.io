@@ -3,7 +3,7 @@
 import { h, s, toggle } from "./_ui.js"
 import { exprHTML, minimize } from "./_logic.js"
 
-export default function mount(root) {
+export default function mount(root: HTMLElement) {
   // dots[address][bit], bits X Y Z; as in the figure: X = AB, Y = A + B, Z = AB̄
   const dots = [
     [0, 0, 0],
@@ -28,7 +28,7 @@ export default function mount(root) {
   function draw() {
     const addr = A * 2 + B
     const xs = [250, 330, 410]
-    const rowY = (r) => 60 + (3 - r) * 55 // address 3 on top
+    const rowY = (r: number) => 60 + (3 - r) * 55 // address 3 on top
     const svg = s("svg", { viewBox: "0 0 470 330", style: { maxWidth: "520px", margin: "0 auto" } })
 
     svg.append(
@@ -64,7 +64,7 @@ export default function mount(root) {
         const flip = () => {
           dots[r][k] ^= 1
           draw()
-          box.querySelector(`[aria-label="riga ${r}, ${names[k]}"]`)?.focus()
+          box.querySelector<SVGGElement>(`[aria-label="riga ${r}, ${names[k]}"]`)?.focus()
         }
         g.addEventListener("click", flip)
         g.addEventListener("keydown", (e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), flip()))

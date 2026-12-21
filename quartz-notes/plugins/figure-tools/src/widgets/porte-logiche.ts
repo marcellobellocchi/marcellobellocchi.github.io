@@ -2,7 +2,9 @@
 // matching row of the truth table lights up.
 import { h, s, toggle } from "./_ui.js"
 
-const GATES = [
+type Gate = { name: string; f: (a: number, b: number) => number; one?: boolean; expr: string }
+
+const GATES: Gate[] = [
   { name: "BUF", f: (a) => a, one: true, expr: "Y = A" },
   { name: "NOT", f: (a) => 1 - a, one: true, expr: 'Y = <span style="text-decoration:overline">A</span>' },
   { name: "AND", f: (a, b) => a & b, expr: "Y = AB" },
@@ -14,10 +16,10 @@ const GATES = [
 ]
 
 // gate body between x = 30 and x = 80, inputs on the left, output on the right
-function body(name) {
-  const kind = { NAND: "AND", NOR: "OR", XNOR: "XOR" }[name] ?? name
+function body(name: string) {
+  const kind = ({ NAND: "AND", NOR: "OR", XNOR: "XOR" } as Record<string, string>)[name] ?? name
   const bubble = ["NOT", "NAND", "NOR", "XNOR"].includes(name)
-  const parts = []
+  const parts: string[] = []
   if (kind === "AND") parts.push("M30,10 H55 A25,25 0 0 1 55,60 H30 Z")
   if (kind === "OR" || kind === "XOR") parts.push("M28,10 Q42,35 28,60 Q62,60 80,35 Q62,10 28,10 Z")
   if (kind === "XOR") parts.push("M20,10 Q34,35 20,60")
@@ -26,7 +28,7 @@ function body(name) {
   return { parts, bubble, end }
 }
 
-export default function mount(root) {
+export default function mount(root: HTMLElement) {
   let a = 0
   let b = 1
   const grid = h("div", { style: { display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(190px, 1fr))", gap: "0.6rem" } })
@@ -40,7 +42,7 @@ export default function mount(root) {
     table,
   )
 
-  const wire = (v) => ({ stroke: v ? "var(--ft-green)" : "var(--ft-gray)", strokeWidth: v ? 3 : 2 })
+  const wire = (v: number) => ({ stroke: v ? "var(--ft-green)" : "var(--ft-gray)", strokeWidth: v ? 3 : 2 })
 
   function draw() {
     grid.replaceChildren()

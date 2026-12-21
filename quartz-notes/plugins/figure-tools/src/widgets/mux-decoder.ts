@@ -2,8 +2,8 @@
 // follow which input reaches the output.
 import { h, lit, s, toggle } from "./_ui.js"
 
-export default function mount(root) {
-  let d = [0, 1, 1, 0]
+export default function mount(root: HTMLElement) {
+  const d = [0, 1, 1, 0]
   let s1 = 1
   let s0 = 0
   let a1 = 1
@@ -33,7 +33,7 @@ export default function mount(root) {
     decOut,
   )
 
-  const wire = (v, on = true) => ({ stroke: !on ? "var(--lightgray)" : v ? "var(--ft-green)" : "var(--ft-gray)", strokeWidth: on ? 3 : 2 })
+  const wire = (v: number, on = true) => ({ stroke: !on ? "var(--lightgray)" : v ? "var(--ft-green)" : "var(--ft-gray)", strokeWidth: on ? 3 : 2 })
 
   function draw() {
     // ---- mux ----

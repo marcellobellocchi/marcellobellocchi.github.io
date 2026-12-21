@@ -1,15 +1,17 @@
 // Sum and difference of two vectors: drag the tips of u and v.
-import { h, num, plane, seg, vec } from "./_ui.js"
+import { h, num, plane, seg, vec, type Point } from "./_ui.js"
 
-export default function mount(root) {
-  let u = [3, 1]
-  let v = [1, 2.5]
-  let op = "sum"
+type Op = "sum" | "diff"
+
+export default function mount(root: HTMLElement) {
+  let u: Point = [3, 1]
+  let v: Point = [1, 2.5]
+  let op = "sum" as Op
 
   root.append(
     h("h3", { text: "Somma di vettori" }),
     h("p", { class: "ft-note", text: "Trascina le punte di u e v. La somma è la diagonale del parallelogramma che hanno come lati; la differenza u − v va dalla punta di v alla punta di u." }),
-    h("div", { class: "ft-row" }, [seg([["sum", "u + v"], ["diff", "u − v"]], op, (x) => ((op = x), draw()), "Operazione")]),
+    h("div", { class: "ft-row" }, [seg<Op>([["sum", "u + v"], ["diff", "u − v"]], op, (x) => ((op = x), draw()), "Operazione")]),
   )
   const p = plane(root, { range: 5 })
   const out = h("div", { class: "ft-out" })
@@ -37,7 +39,7 @@ export default function mount(root) {
     p.arrow([0, 0], u, blue, { label: "u" })
     p.arrow([0, 0], v, red, { label: "v" })
   }
-  const fmt = (x) => (x < 0 ? `(${num(x)})` : num(x))
+  const fmt = (x: number) => (x < 0 ? `(${num(x)})` : num(x))
 
   p.handle(() => u, (q) => (u = q), blue, draw, "punta di u")
   p.handle(() => v, (q) => (v = q), red, draw, "punta di v")

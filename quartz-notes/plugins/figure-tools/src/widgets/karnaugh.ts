@@ -1,16 +1,20 @@
 // K-map with 3 or 4 variables: click the cells (0, 1, X) and the minimal SOP
 // or POS appears, with its groups drawn on the map.
 import { h, s, seg } from "./_ui.js"
-import { exprHTML, minimize, termHTML, cubeMinterms } from "./_logic.js"
+import { exprHTML, minimize, termHTML, cubeMinterms, type Mode } from "./_logic.js"
+
+type Cell = 0 | 1 | "x"
+// a stretch of rows or columns: first, last, open on the left/top, open on the right/bottom
+type Run = [number, number, boolean, boolean]
 
 const GRAY2 = [0, 1, 3, 2]
 const COLORS = ["var(--ft-blue)", "var(--ft-red)", "var(--ft-green)", "var(--ft-purple)", "#c0822a", "#2a8f99", "#ad4d8a", "#6f7b2a"]
 
-export default function mount(root) {
+export default function mount(root: HTMLElement) {
   let n = 4
-  let mode = "sop"
+  let mode = "sop" as Mode
   // cell values by minterm: 0, 1 or "x"
-  let f = new Array(16).fill(0)
+  let f: Cell[] = new Array(16).fill(0)
   for (const m of [0, 2, 5, 7, 8, 10, 13, 15]) f[m] = 1
 
   const onesIn = h("input", { class: "ft-in", inputmode: "numeric", "aria-label": "mintermini a 1", style: { width: "13rem" }, oninput: fromText })
@@ -20,8 +24,8 @@ export default function mount(root) {
     h("h3", { text: "Mappa di Karnaugh" }),
     h("p", { class: "ft-note", text: "Clicca le caselle: 0 → 1 → X (don't care) → 0. Oppure scrivi i mintermini. I gruppi colorati sono quelli dell'espressione minima; usali per controllare la tua, non al posto dei passaggi." }),
     h("div", { class: "ft-row" }, [
-      seg([[3, "3 variabili"], [4, "4 variabili"]], n, (v) => ((n = v), (f = f.slice(0, 1 << n).concat(new Array(16).fill(0)).slice(0, 16)), sync(), draw()), "Variabili"),
-      seg([["sop", "SOP (gli 1)"], ["pos", "POS (gli 0)"]], mode, (v) => ((mode = v), draw()), "Forma"),
+      seg([[3, "3 variabili"], [4, "4 variabili"]], n, (v) => ((n = v), (f = f.slice(0, 1 << n).concat(new Array<Cell>(16).fill(0)).slice(0, 16)), sync(), draw()), "Variabili"),
+      seg<Mode>([["sop", "SOP (gli 1)"], ["pos", "POS (gli 0)"]], mode, (v) => ((mode = v), draw()), "Forma"),
     ]),
     h("div", { class: "ft-row" }, [
       h("span", { class: "ft-label", text: "Σm" }),
@@ -47,7 +51,7 @@ export default function mount(root) {
   const out = h("div", { class: "ft-out" })
   root.append(map, out)
 
-  function parse(text) {
+  function parse(text: string) {
     const N = 1 << n
     const list = text.split(/[^0-9]+/).filter(Boolean).map(Number)
     return list.every((m) => m < N) ? list : null
@@ -110,9 +114,9 @@ export default function mount(root) {
           f[m] = f[m] === 0 ? 1 : f[m] === 1 ? "x" : 0
           sync()
           draw()
-          map.querySelector(`[data-m="${m}"]`)?.focus()
+          map.querySelector<SVGGElement>(`[data-m="${m}"]`)?.focus()
         }
-        g.dataset.m = m
+        g.dataset.m = String(m)
         g.addEventListener("click", flip)
         g.addEventListener("keydown", (e) => {
           if (e.key === "Enter" || e.key === " ") {
@@ -138,10 +142,10 @@ export default function mount(root) {
     )
 
     // groups: each one may wrap around the edges, so it is drawn piece by piece
-    const runs = (positions, len) => {
+    const runs = (positions: number[], len: number): Run[] => {
       if (positions.length === len) return [[0, len - 1, false, false]]
       const set = new Set(positions)
-      const out = []
+      const out: Run[] = []
       for (let i = 0; i < len; i++) {
         if (!set.has(i) || set.has((i - 1 + len) % len)) continue
         let k = i

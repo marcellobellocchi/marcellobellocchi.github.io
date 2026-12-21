@@ -1,10 +1,10 @@
 // Eigenvectors of a 2x2 matrix: drag v and watch A v. When they lie on the
 // same line, v is an eigenvector.
-import { h, num, plane, vec } from "./_ui.js"
+import { h, num, plane, vec, type Point } from "./_ui.js"
 
-export default function mount(root) {
+export default function mount(root: HTMLElement) {
   let A = [2, 1, 1, 2] // a b ; c d
-  let v = [1, 0]
+  let v: Point = [1, 0]
 
   const cells = A.map((x, i) =>
     h("input", {
@@ -14,9 +14,10 @@ export default function mount(root) {
       value: x,
       "aria-label": ["a", "b", "c", "d"][i],
       style: { width: "4.5rem" },
-      oninput: (e) => {
-        const n = parseFloat(e.target.value)
-        e.target.setAttribute("aria-invalid", String(!Number.isFinite(n)))
+      oninput: (e: Event) => {
+        const input = e.target as HTMLInputElement
+        const n = parseFloat(input.value)
+        input.setAttribute("aria-invalid", String(!Number.isFinite(n)))
         if (Number.isFinite(n)) {
           A[i] = n
           draw()
@@ -26,7 +27,7 @@ export default function mount(root) {
   )
   const matrix = h("span", { style: { display: "inline-grid", gridTemplateColumns: "auto auto", gap: "4px", padding: "2px 8px", borderLeft: "2px solid var(--gray)", borderRight: "2px solid var(--gray)" } }, cells)
 
-  const presets = [
+  const presets: [string, number[]][] = [
     ["2 1 ; 1 2", [2, 1, 1, 2]],
     ["rotazione", [0, -1, 1, 0]],
     ["taglio", [1, 1, 0, 1]],
@@ -48,7 +49,7 @@ export default function mount(root) {
           text: name,
           onclick: () => {
             A = [...m]
-            cells.forEach((c, i) => ((c.value = A[i]), c.setAttribute("aria-invalid", "false")))
+            cells.forEach((c, i) => ((c.value = String(A[i])), c.setAttribute("aria-invalid", "false")))
             draw()
           },
         }),
@@ -71,7 +72,7 @@ export default function mount(root) {
     if (disc < -1e-9) return { tr, det, disc, list: [] }
     const r = Math.sqrt(Math.max(0, disc))
     const ls = r < 1e-9 ? [tr / 2] : [(tr + r) / 2, (tr - r) / 2]
-    const list = []
+    const list: { l: number; dir: Point | null }[] = []
     for (const l of ls) {
       if (Math.abs(b) > 1e-9) list.push({ l, dir: [b, l - a] })
       else if (Math.abs(c) > 1e-9) list.push({ l, dir: [l - d, c] })
@@ -94,7 +95,7 @@ export default function mount(root) {
     p.arrow([0, 0], Av, isEigen ? green : red, { label: "A v", width: 3 })
     p.arrow([0, 0], v, blue, { label: "v" })
 
-    let lines = [`v = ${vec(v)}, &nbsp; <b>A v</b> = (${num(a)}·${num(v[0])} + ${num(b)}·${num(v[1])}, ${num(c)}·${num(v[0])} + ${num(d)}·${num(v[1])}) = <b>${vec(Av)}</b>`]
+    const lines = [`v = ${vec(v)}, &nbsp; <b>A v</b> = (${num(a)}·${num(v[0])} + ${num(b)}·${num(v[1])}, ${num(c)}·${num(v[0])} + ${num(d)}·${num(v[1])}) = <b>${vec(Av)}</b>`]
     if (nv < 1e-9) lines.push(`<span class="ft-note">v = 0 non è mai un autovettore: spostalo</span>`)
     else if (isEigen) {
       const l = (Av[0] * v[0] + Av[1] * v[1]) / (nv * nv)

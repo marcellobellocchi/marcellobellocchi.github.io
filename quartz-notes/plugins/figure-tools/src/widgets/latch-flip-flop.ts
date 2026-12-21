@@ -5,9 +5,9 @@ import { h, s } from "./_ui.js"
 const SLOTS = 32
 const PERIOD = 4 // slots per clock period: 2 low, then 2 high
 
-export default function mount(root) {
+export default function mount(root: HTMLElement) {
   const clk = Array.from({ length: SLOTS }, (_, k) => (k % PERIOD >= PERIOD / 2 ? 1 : 0))
-  let d = Array.from({ length: SLOTS }, (_, k) => [3, 4, 5, 9, 10, 15, 16, 17, 18, 19, 25, 26].includes(k) ? 1 : 0)
+  let d: number[] = Array.from({ length: SLOTS }, (_, k) => [3, 4, 5, 9, 10, 15, 16, 17, 18, 19, 25, 26].includes(k) ? 1 : 0)
 
   const box = h("div")
   const out = h("p", { class: "ft-note" })
@@ -38,10 +38,10 @@ export default function mount(root) {
 
   const x0 = 96
   const sw = 18
-  const lanes = { CLK: 30, D: 90, "Q latch": 150, "Q flip-flop": 210 }
+  const lanes: Record<string, number> = { CLK: 30, D: 90, "Q latch": 150, "Q flip-flop": 210 }
   const hgt = 30
 
-  function wave(values, y, color, width = 2.5) {
+  function wave(values: number[], y: number, color: string, width = 2.5) {
     let d0 = ""
     values.forEach((v, k) => {
       const x = x0 + k * sw
@@ -52,12 +52,12 @@ export default function mount(root) {
     return s("path", { d: d0, style: { fill: "none", stroke: color, strokeWidth: width, strokeLinejoin: "round" } })
   }
 
-  let painting = null
-  function slotAt(svg, e) {
+  let painting: number | null = null
+  function slotAt(svg: SVGSVGElement, e: PointerEvent) {
     const pt = svg.createSVGPoint()
     pt.x = e.clientX
     pt.y = e.clientY
-    const q = pt.matrixTransform(svg.getScreenCTM().inverse())
+    const q = pt.matrixTransform(svg.getScreenCTM()!.inverse())
     const k = Math.floor((q.x - x0) / sw)
     return k >= 0 && k < SLOTS ? k : null
   }
@@ -111,6 +111,7 @@ export default function mount(root) {
   box.addEventListener("pointermove", (e) => {
     if (painting === null || !e.buttons) return
     const svg = box.querySelector("svg")
+    if (!svg) return
     const k = slotAt(svg, e)
     if (k === null || d[k] === painting) return
     d[k] = painting

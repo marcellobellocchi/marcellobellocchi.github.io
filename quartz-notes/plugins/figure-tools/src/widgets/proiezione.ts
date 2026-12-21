@@ -1,9 +1,9 @@
 // Orthogonal projection of v on the line spanned by s.
-import { h, num, plane, s as svgEl, vec } from "./_ui.js"
+import { h, num, plane, s as svgEl, vec, type Point } from "./_ui.js"
 
-export default function mount(root) {
-  let v = [1, 3]
-  let d = [3, 1]
+export default function mount(root: HTMLElement) {
+  let v: Point = [1, 3]
+  let d: Point = [3, 1]
 
   root.append(
     h("h3", { text: "Proiezione su una retta" }),

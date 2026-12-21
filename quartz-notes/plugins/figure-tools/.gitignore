@@ -1,3 +1,4 @@
-# written by Quartz when it installs the plugin
+# written by npm and tsc when Quartz installs and builds the plugin
+# (Quartz rebuilds a plugin whose dist/ is listed here)
+dist/
 node_modules/
-package-lock.json

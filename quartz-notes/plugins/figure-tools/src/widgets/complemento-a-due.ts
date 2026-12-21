@@ -2,18 +2,20 @@
 // wheel and as a column addition with carries, and when it overflows.
 import { h, s, seg } from "./_ui.js"
 
-export default function mount(root) {
+type Op = "+" | "-"
+
+export default function mount(root: HTMLElement) {
   let n = 4
   let a = 5
   let b = 4
-  let op = "+"
+  let op = "+" as Op
 
   const min = () => -(1 << (n - 1))
   const max = () => (1 << (n - 1)) - 1
-  const bin = (v) => ((v + (1 << n)) % (1 << n)).toString(2).padStart(n, "0")
+  const bin = (v: number) => ((v + (1 << n)) % (1 << n)).toString(2).padStart(n, "0")
 
-  const aIn = h("input", { class: "ft-range", type: "range", "aria-label": "A", oninput: (e) => ((a = +e.target.value), draw()) })
-  const bIn = h("input", { class: "ft-range", type: "range", "aria-label": "B", oninput: (e) => ((b = +e.target.value), draw()) })
+  const aIn: HTMLInputElement = h("input", { class: "ft-range", type: "range", "aria-label": "A", oninput: () => ((a = +aIn.value), draw()) })
+  const bIn: HTMLInputElement = h("input", { class: "ft-range", type: "range", "aria-label": "B", oninput: () => ((b = +bIn.value), draw()) })
   const aOut = h("span", { class: "ft-label" })
   const bOut = h("span", { class: "ft-label" })
 
@@ -22,7 +24,7 @@ export default function mount(root) {
     h("p", { class: "ft-note", text: "Scegli A e B (anche cliccando un numero sulla ruota, che diventa A). Sommare B vuol dire fare B passi in senso orario; se l'arco attraversa la linea rossa tra il massimo e il minimo, c'è overflow." }),
     h("div", { class: "ft-row" }, [
       seg([[3, "3 bit"], [4, "4 bit"], [5, "5 bit"], [6, "6 bit"]], n, (v) => ((n = v), clamp(), draw()), "Bit"),
-      seg([["+", "A + B"], ["-", "A − B"]], op, (v) => ((op = v), draw()), "Operazione"),
+      seg<Op>([["+", "A + B"], ["-", "A − B"]], op, (v) => ((op = v), draw()), "Operazione"),
     ]),
     h("div", { class: "ft-row" }, [h("span", { class: "ft-label", text: "A" }), aIn, aOut, h("span", { class: "ft-label", text: "B" }), bIn, bOut]),
   )
@@ -38,11 +40,11 @@ export default function mount(root) {
   function draw() {
     // −B of the minimum does not exist in n bits: in A − B, B starts one higher
     if (op === "-" && b === min()) b = min() + 1
-    aIn.min = min()
-    bIn.min = op === "-" ? min() + 1 : min()
-    aIn.max = bIn.max = max()
-    aIn.value = a
-    bIn.value = b
+    aIn.min = String(min())
+    bIn.min = String(op === "-" ? min() + 1 : min())
+    aIn.max = bIn.max = String(max())
+    aIn.value = String(a)
+    bIn.value = String(b)
     aOut.textContent = `${fmt(a)} = ${bin(a)}`
     bOut.textContent = `${fmt(b)} = ${bin(b)}`
 
@@ -60,8 +62,8 @@ export default function mount(root) {
     const cx = W / 2
     const cy = 250
     const R = 175
-    const angle = (i) => -Math.PI / 2 + (i * 2 * Math.PI) / N
-    const pt = (i, r) => [cx + r * Math.cos(angle(i)), cy + r * Math.sin(angle(i))]
+    const angle = (i: number) => -Math.PI / 2 + (i * 2 * Math.PI) / N
+    const pt = (i: number, r: number) => [cx + r * Math.cos(angle(i)), cy + r * Math.sin(angle(i))]
     const svg = s("svg", { viewBox: `0 0 ${W} 500`, style: { maxWidth: "520px", margin: "0 auto" } })
     svg.append(s("circle", { cx, cy, r: R, style: { fill: "none", stroke: "var(--lightgray)", strokeWidth: 2 } }))
     // the line between max and min
@@ -138,7 +140,7 @@ export default function mount(root) {
     const cout = carryOut[0]
     const cinMsb = n > 1 ? carryOut[1] : 0
     // n + 1 columns: the extra one on the left holds the final carry
-    const row = (label, cells) => label.padEnd(10) + cells.join(" ")
+    const row = (label: string, cells: string[]) => label.padEnd(10) + cells.join(" ")
     const carriesRow = [cout ? "1" : " ", ...carryOut.slice(1).map((c) => (c ? "1" : " ")), " "]
     const lines = []
     if (op === "-") lines.push(`A − B = A + (−B), &nbsp; −B = complemento a uno di ${bin(b)}, più 1 = ${B}`)
@@ -166,7 +168,7 @@ export default function mount(root) {
       )
     out.innerHTML = lines.join("<br>")
   }
-  const fmt = (v) => String(v).replace("-", "−")
+  const fmt = (v: number) => String(v).replace("-", "−")
 
   draw()
 }
